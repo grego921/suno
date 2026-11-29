@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { GenerationResult } from "../lib/types";
 import { downloadFile } from "../lib/download";
 import { fileNameFor, formatTime, trackTitle } from "../lib/cover";
+import { playableUrl } from "../lib/audioStore";
 import { Cover } from "./Cover";
 import { Download, Pause, Play, Repeat, Volume2, VolumeX, X } from "lucide-react";
 
@@ -22,17 +23,29 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ currentTrack, isPlayin
   const [isMuted, setIsMuted] = useState(false);
   const [isLooping, setIsLooping] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const isPlayingRef = useRef(isPlaying);
+  isPlayingRef.current = isPlaying;
 
   useEffect(() => {
-    const a = audioRef.current;
-    if (!a || !currentTrack) return;
-    a.src = currentTrack.fileUrl;
-    a.currentTime = 0;
+    if (!currentTrack) return;
+    let cancelled = false;
+    let blobUrl: string | null = null;
     setCurrentTime(0);
     setDuration(currentTrack.duration || 0);
     setError(null);
-    if (isPlaying) a.play().catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Prefer the copy saved in the browser; fall back to the Colab URL
+    playableUrl(currentTrack.id, currentTrack.fileUrl).then((src) => {
+      if (src.startsWith("blob:")) blobUrl = src;
+      const a = audioRef.current;
+      if (cancelled || !a) return;
+      a.src = src;
+      a.currentTime = 0;
+      if (isPlayingRef.current) a.play().catch(() => {});
+    });
+    return () => {
+      cancelled = true;
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+    };
   }, [currentTrack]);
 
   useEffect(() => {
@@ -64,7 +77,13 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ currentTrack, isPlayin
         onTimeUpdate={() => audioRef.current && setCurrentTime(audioRef.current.currentTime)}
         onLoadedMetadata={() => audioRef.current && setDuration(audioRef.current.duration || currentTrack.duration)}
         onEnded={() => !isLooping && onPlayPause()}
-        onError={() => setError("Não foi possível carregar o áudio. O Colab ainda está ligado?")}
+        onError={() =>
+          setError(
+            currentTrack.saved
+              ? "Não foi possível tocar este arquivo."
+              : "Esta música não foi salva no navegador e o Colab que a criou não está mais ligado."
+          )
+        }
       />
 
       {/* Mobile: thin progress line on top */}
@@ -106,7 +125,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ currentTrack, isPlayin
             </button>
             <button
               type="button"
-              onClick={() => downloadFile(currentTrack.fileUrl, fileNameFor(currentTrack.prompt, currentTrack.fileUrl))}
+              onClick={() => downloadFile(currentTrack.fileUrl, fileNameFor(currentTrack.prompt, currentTrack.fileUrl), currentTrack.id)}
               className="icon-btn"
               title="Baixar"
               aria-label="Baixar"

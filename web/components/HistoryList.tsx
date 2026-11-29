@@ -149,7 +149,7 @@ export const HistoryList: React.FC<HistoryListProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => downloadFile(item.fileUrl, fileNameFor(item.prompt, item.fileUrl))}
+                    onClick={() => downloadFile(item.fileUrl, fileNameFor(item.prompt, item.fileUrl), item.id)}
                     className="icon-btn"
                     title="Baixar"
                     aria-label="Baixar"

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { BackendConfig, GenerationParams, GenerationResult, GenerationTask, ServerStats } from "../lib/types";
 import {
   checkHealth,
@@ -21,7 +21,9 @@ import {
   saveResultToHistory,
   saveStoredConfig,
   saveStoredTasks,
+  updateHistoryItem,
 } from "../lib/storage";
+import { cacheFromUrl, clearAudio, deleteAudio } from "../lib/audioStore";
 
 import { MobileHeader, Sidebar, View } from "../components/Header";
 import { PromptEditor } from "../components/PromptEditor";
@@ -32,7 +34,7 @@ import { HistoryList } from "../components/HistoryList";
 import { AudioPlayer } from "../components/AudioPlayer";
 import { SettingsModal } from "../components/SettingsModal";
 
-import { AlertCircle, Loader2, Sparkles, X } from "lucide-react";
+import { AlertCircle, Loader2, Sparkles, WifiOff, X } from "lucide-react";
 
 export default function HomePage() {
   const [config, setConfig] = useState<BackendConfig>({
@@ -95,6 +97,7 @@ export default function HomePage() {
   const testConnection = async (apiUrl: string, token: string) => {
     setConfig((prev) => ({ ...prev, isChecking: true }));
     const res = await checkHealth(apiUrl, token);
+    markNetwork(res.ok);
 
     let models = ["acestep-v15-turbo"];
     let defaultModel = "acestep-v15-turbo";
@@ -122,46 +125,140 @@ export default function HomePage() {
     }));
   };
 
-  // Poll running tasks
+  // ---------- Connection heartbeat ----------
+  // Pings Colab every 15 s (and right away when the tab comes back to the front).
+  // Two failures in a row = connection lost; songs in production stay waiting, never discarded.
+  const failRef = useRef(0);
+  const [failStreak, setFailStreak] = useState(0);
+  const markNetwork = (ok: boolean) => {
+    failRef.current = ok ? 0 : failRef.current + 1;
+    setFailStreak(failRef.current);
+  };
+
+  useEffect(() => {
+    if (!config.apiUrl) return;
+    let stopped = false;
+    const tick = async () => {
+      const r = await checkHealth(config.apiUrl, config.token);
+      if (stopped) return;
+      markNetwork(r.ok);
+      setConfig((prev) =>
+        prev.apiUrl !== config.apiUrl
+          ? prev
+          : {
+              ...prev,
+              isConnected: r.ok || failRef.current < 2,
+              latencyMs: r.ok ? r.latencyMs : prev.latencyMs,
+              error: r.ok ? undefined : r.error,
+            }
+      );
+    };
+    const id = setInterval(tick, 15000);
+    const onVisible = () => document.visibilityState === "visible" && tick();
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", tick);
+    return () => {
+      stopped = true;
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", tick);
+    };
+  }, [config.apiUrl, config.token]);
+
+  const connectionLost = !!config.apiUrl && failStreak >= 2;
+
+  const patchTask = (id: string, patch: Partial<GenerationTask>) =>
+    setTasks((prev) => {
+      const updated = prev.map((t) => (t.id === id ? { ...t, ...patch } : t));
+      saveStoredTasks(updated);
+      return updated;
+    });
+
+  // Saves finished songs inside the browser so they survive Colab shutting down
+  const keepInBrowser = (results: GenerationResult[]) => {
+    results.forEach(async (r) => {
+      if (await cacheFromUrl(r.id, r.fileUrl)) {
+        updateHistoryItem(r.id, { saved: true });
+        setHistory(getStoredHistory());
+      }
+    });
+  };
+
+  // ---------- Poll running tasks ----------
   useEffect(() => {
     const activeTasks = tasks.filter((t) => t.status === "queued" || t.status === "running");
     if (activeTasks.length === 0 || !config.apiUrl) return;
 
     const interval = setInterval(async () => {
       for (const task of activeTasks) {
+        let res;
         try {
-          const res = await queryTaskStatus(config, task.taskId);
-          if (res.status === "succeeded") {
-            setTasks((prev) => {
-              const updated = prev.map((t) =>
-                t.id === task.id ? { ...t, status: "succeeded" as const, results: res.results } : t
-              );
-              saveStoredTasks(updated);
-              return updated;
+          res = await queryTaskStatus(config, task.taskId);
+        } catch {
+          // Network/tunnel problem: keep waiting, the heartbeat shows the warning
+          markNetwork(false);
+          continue;
+        }
+        markNetwork(true);
+
+        if (res.status === "succeeded") {
+          patchTask(task.id, { status: "succeeded", results: res.results, progress: 1 });
+          res.results.forEach((r) => saveResultToHistory(r));
+          setHistory(getStoredHistory());
+          keepInBrowser(res.results);
+          if (res.results.length > 0 && !currentTrack) {
+            setCurrentTrack(res.results[0]);
+            setIsPlaying(true);
+          }
+        } else if (res.status === "failed") {
+          patchTask(task.id, { status: "failed", error: res.error });
+        } else {
+          // "Lost" = the server had already started this song and now no longer knows it (Colab restarted).
+          // A song still waiting in line may legitimately have no data yet, so it only times out after 40 min.
+          const missing = res.found ? 0 : (task.missing || 0) + 1;
+          const wasSeen = !!task.stage || (task.progress || 0) > 0;
+          const tooOld = Date.now() - task.createdAt > 40 * 60 * 1000;
+          if ((wasSeen && missing >= 8) || tooOld) {
+            patchTask(task.id, {
+              status: "failed",
+              error: "O Colab reiniciou e esta música se perdeu. Toque em Tentar de novo.",
             });
-            res.results.forEach((r) => saveResultToHistory(r));
-            setHistory(getStoredHistory());
-            if (res.results.length > 0 && !currentTrack) {
-              setCurrentTrack(res.results[0]);
-              setIsPlaying(true);
-            }
-          } else if (res.status === "failed") {
-            setTasks((prev) => {
-              const updated = prev.map((t) =>
-                t.id === task.id ? { ...t, status: "failed" as const, error: res.error } : t
-              );
-              saveStoredTasks(updated);
-              return updated;
+          } else {
+            patchTask(task.id, {
+              status: "running",
+              missing,
+              progress: res.progress ?? task.progress,
+              stage: res.stage ?? task.stage,
             });
           }
-        } catch (e) {
-          console.warn("Error polling task:", e);
         }
       }
     }, 3000);
 
     return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tasks, config, currentTrack]);
+
+  // Keeps the phone screen on while a song is being made (polling stops when the phone sleeps)
+  const activeCount = tasks.filter((t) => t.status === "queued" || t.status === "running").length;
+  useEffect(() => {
+    if (activeCount === 0 || typeof navigator === "undefined" || !("wakeLock" in navigator)) return;
+    let lock: any = null;
+    let done = false;
+    const request = async () => {
+      try {
+        lock = await (navigator as any).wakeLock.request("screen");
+      } catch {}
+    };
+    request();
+    const onVisible = () => document.visibilityState === "visible" && !done && request();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      done = true;
+      document.removeEventListener("visibilitychange", onVisible);
+      lock?.release?.().catch(() => {});
+    };
+  }, [activeCount > 0]);
 
   const requireConnection = () => {
     if (!config.apiUrl) {
@@ -169,6 +266,38 @@ export default function HomePage() {
       return false;
     }
     return true;
+  };
+
+  const submitTask = async (p: GenerationParams, replaceId?: string) => {
+    const { taskId, queuePosition } = await releaseGenerationTask(config, p);
+    const newTask: GenerationTask = {
+      id: `task-${Date.now()}`,
+      taskId,
+      prompt: p.prompt,
+      lyrics: p.isInstrumental ? "" : p.lyrics,
+      status: "queued",
+      queuePosition,
+      createdAt: Date.now(),
+      duration: p.duration,
+      batchSize: p.batchSize,
+      results: [],
+      params: p,
+    };
+    setTasks((prev) => {
+      const rest = replaceId ? prev.filter((t) => t.id !== replaceId) : prev;
+      const updated = [newTask, ...rest];
+      saveStoredTasks(updated);
+      return updated;
+    });
+  };
+
+  const handleRetryTask = async (task: GenerationTask) => {
+    if (!task.params || !requireConnection()) return;
+    try {
+      await submitTask(task.params, task.id);
+    } catch (err: any) {
+      showError(`Não foi possível tentar de novo: ${err.message}`);
+    }
   };
 
   const handleGenerate = async () => {
@@ -180,22 +309,7 @@ export default function HomePage() {
 
     setIsCreating(true);
     try {
-      const { taskId, queuePosition } = await releaseGenerationTask(config, params);
-      const newTask: GenerationTask = {
-        id: `task-${Date.now()}`,
-        taskId,
-        prompt: params.prompt,
-        lyrics: params.isInstrumental ? "" : params.lyrics,
-        status: "queued",
-        queuePosition,
-        createdAt: Date.now(),
-        duration: params.duration,
-        batchSize: params.batchSize,
-        results: [],
-      };
-      const updated = [newTask, ...tasks];
-      setTasks(updated);
-      saveStoredTasks(updated);
+      await submitTask(params);
       if (window.matchMedia("(max-width: 1023px)").matches) {
         setView("library");
         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -265,12 +379,14 @@ export default function HomePage() {
   const handleClearHistory = () => {
     if (confirm("Apagar todas as músicas da biblioteca deste navegador?")) {
       clearHistory();
+      clearAudio();
       setHistory([]);
     }
   };
 
   const handleDeleteHistoryItem = (id: string) => {
     removeResultFromHistory(id);
+    deleteAudio(id);
     setHistory(getStoredHistory());
     if (currentTrack?.id === id) {
       setIsPlaying(false);
@@ -292,7 +408,6 @@ export default function HomePage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const activeCount = tasks.filter((t) => t.status === "queued" || t.status === "running").length;
   const canCreate = !isCreating && params.prompt.trim().length > 0;
   const playerPad = currentTrack ? "pb-28" : "pb-8";
 
@@ -373,9 +488,17 @@ export default function HomePage() {
       isPlaying={isPlaying}
       header={
         <>
-          <GenerationQueue tasks={tasks} onDismissTask={handleDismissTask} />
-          {activeCount > 0 && (
-            <p className="hint">A primeira música depois de ligar o Colab pode levar alguns minutos.</p>
+          <GenerationQueue
+            tasks={tasks}
+            onDismissTask={handleDismissTask}
+            onRetryTask={handleRetryTask}
+            connectionLost={connectionLost}
+          />
+          {activeCount > 0 && !connectionLost && (
+            <p className="hint">
+              Pode deixar esta página aberta: ela confere o Colab a cada poucos segundos. A primeira música depois de
+              ligar o Colab pode levar alguns minutos.
+            </p>
           )}
         </>
       }
@@ -426,8 +549,30 @@ export default function HomePage() {
         </div>
       </div>
 
+      {connectionLost && (
+        <div className="fixed inset-x-0 top-3 z-50 flex justify-center px-3">
+          <div className="flex w-full max-w-lg animate-fade-up items-start gap-3 rounded-xl border border-amber-400/20 bg-ink-800/95 px-4 py-3 shadow-2xl backdrop-blur-xl">
+            <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+            <div className="min-w-0 flex-1 text-[13px] leading-snug">
+              <p className="font-medium text-amber-100">Sem resposta do Colab · tentando reconectar</p>
+              <p className="mt-0.5 text-zinc-400">
+                Se a célula do Colab ainda está rodando, ela religa sozinha e mostra um link novo. Abra esse link (ou cole
+                aqui). {activeCount > 0 && "As músicas em produção continuam esperando."}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsSettingsOpen(true)}
+              className="shrink-0 rounded-lg bg-white/10 px-2.5 py-1.5 text-[13px] font-medium text-white transition hover:bg-white/15"
+            >
+              Colar link
+            </button>
+          </div>
+        </div>
+      )}
+
       {notice && (
-        <div className="fixed inset-x-0 top-4 z-50 flex justify-center px-4">
+        <div className={`fixed inset-x-0 z-50 flex justify-center px-4 ${connectionLost ? "top-32" : "top-4"}`}>
           <div className="flex max-w-md animate-fade-up items-start gap-2.5 rounded-xl border border-rose-400/20 bg-ink-800/95 px-4 py-3 text-[14px] text-rose-100 shadow-2xl backdrop-blur-xl">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
             <span className="flex-1">{notice}</span>

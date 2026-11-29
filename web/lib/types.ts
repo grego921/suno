@@ -44,6 +44,8 @@ export interface GenerationResult {
   seed?: string;
   model?: string;
   createdAt: number;
+  /** true when the audio is saved inside the browser (survives Colab shutting down) */
+  saved?: boolean;
 }
 
 export interface GenerationTask {
@@ -58,6 +60,12 @@ export interface GenerationTask {
   batchSize: number;
   results: GenerationResult[];
   error?: string;
+  /** Parameters used, so a failed/lost song can be retried */
+  params?: GenerationParams;
+  progress?: number;
+  stage?: string;
+  /** Consecutive polls where the server did not know this task */
+  missing?: number;
 }
 
 export interface ApiResponse<T = any> {

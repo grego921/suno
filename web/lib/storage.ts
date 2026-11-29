@@ -111,6 +111,16 @@ export function saveResultToHistory(result: GenerationResult): void {
   }
 }
 
+export function updateHistoryItem(id: string, patch: Partial<GenerationResult>): void {
+  if (typeof window === "undefined") return;
+  try {
+    const updated = getStoredHistory().map((item) => (item.id === id ? { ...item, ...patch } : item));
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(updated));
+  } catch (e) {
+    console.error("Failed to update history item:", e);
+  }
+}
+
 export function removeResultFromHistory(id: string): void {
   if (typeof window === "undefined") return;
   try {

@@ -53,7 +53,7 @@ export async function checkHealth(
 
     if (!resp.ok) {
       if (resp.status === 401) {
-        return { ok: false, latencyMs, error: "Authentication failed: invalid token" };
+        return { ok: false, latencyMs, error: "Token inválido. Use o token mostrado pelo Colab." };
       }
       return {
         ok: false,
@@ -72,9 +72,9 @@ export async function checkHealth(
     const latencyMs = Math.round(performance.now() - start);
     let message = err.message || "Failed to reach server";
     if (err.name === "AbortError") {
-      message = "Connection timed out (10s)";
+      message = "O servidor demorou para responder (10 s).";
     } else if (message.includes("Failed to fetch") || message.includes("NetworkError")) {
-      message = "Network error: check if Colab tunnel is active and CORS is allowed.";
+      message = "Sem resposta do Colab. Ele está ligado? O endereço pode ter mudado.";
     }
     return { ok: false, latencyMs, error: message };
   }
@@ -216,18 +216,28 @@ export async function queryTaskStatus(
   status: "queued" | "running" | "succeeded" | "failed";
   results: GenerationResult[];
   error?: string;
+  /** false when the server no longer knows this task (e.g. Colab restarted) */
+  found: boolean;
+  progress?: number;
+  stage?: string;
 }> {
   const base = normalizeBaseUrl(config.apiUrl);
   if (!base) throw new Error("API URL missing");
 
   const tokenQuery = config.token ? `?token=${encodeURIComponent(config.token)}` : "";
-  const resp = await fetch(`${base}/query_result${tokenQuery}`, {
-    method: "POST",
-    headers: getHeaders(config.token),
-    body: JSON.stringify({
-      task_id_list: [taskId],
-    }),
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  let resp: Response;
+  try {
+    resp = await fetch(`${base}/query_result${tokenQuery}`, {
+      method: "POST",
+      headers: getHeaders(config.token),
+      body: JSON.stringify({ task_id_list: [taskId] }),
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
 
   if (!resp.ok) {
     throw new Error(`Query failed: HTTP ${resp.status} ${resp.statusText}`);
@@ -242,10 +252,17 @@ export async function queryTaskStatus(
   > = await resp.json();
 
   if (!json.data || json.data.length === 0) {
-    return { status: "running", results: [] };
+    return { status: "running", results: [], found: false };
   }
 
-  const taskData = json.data[0];
+  const raw = json.data[0] as any;
+  // The server answers unknown task ids with an empty, status-less entry
+  const known = raw && (raw.result || raw.progress_text || raw.status === 1 || raw.status === 2);
+  if (!known) {
+    return { status: "running", results: [], found: false };
+  }
+
+  const taskData = raw;
 
   if (taskData.status === 2) {
     // Try to surface the server's own reason
@@ -261,6 +278,7 @@ export async function queryTaskStatus(
     }
     return {
       status: "failed",
+      found: true,
       results: [],
       error: reason
         ? `Falhou no servidor: ${reason.slice(0, 160)}`
@@ -269,7 +287,15 @@ export async function queryTaskStatus(
   }
 
   if (taskData.status === 0) {
-    return { status: "running", results: [] };
+    let progress: number | undefined;
+    let stage: string | undefined;
+    try {
+      const parsed = taskData.result ? JSON.parse(taskData.result) : null;
+      const first = Array.isArray(parsed) ? parsed[0] : parsed;
+      if (typeof first?.progress === "number") progress = first.progress;
+      if (first?.stage) stage = String(first.stage);
+    } catch {}
+    return { status: "running", results: [], found: true, progress, stage };
   }
 
   // Status is 1 -> Succeeded!
@@ -319,6 +345,7 @@ export async function queryTaskStatus(
 
   return {
     status: "succeeded",
+    found: true,
     results,
   };
 }
