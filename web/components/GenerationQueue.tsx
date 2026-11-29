@@ -53,7 +53,7 @@ const PendingRow: React.FC<{ task: GenerationTask; onDismiss: () => void }> = ({
         {failed ? (
           <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-rose-300">
             <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">{task.error || "Não foi possível criar. Verifique o Colab."}</span>
+            <span className="line-clamp-2">{task.error || "Não foi possível criar. Verifique o Colab."}</span>
           </p>
         ) : (
           <>

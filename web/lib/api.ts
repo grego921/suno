@@ -248,10 +248,23 @@ export async function queryTaskStatus(
   const taskData = json.data[0];
 
   if (taskData.status === 2) {
+    // Try to surface the server's own reason
+    let reason = "";
+    try {
+      const parsed = taskData.result ? JSON.parse(taskData.result) : null;
+      const first = Array.isArray(parsed) ? parsed[0] : parsed;
+      reason = String(first?.error || first?.message || first?.stage || "").trim();
+    } catch {}
+    if (!reason) reason = String((taskData as any).error || (taskData as any).progress_text || "").trim();
+    if (/out of memory|cuda|vram/i.test(reason)) {
+      reason = "a GPU do Colab ficou sem memória. Tente uma duração menor ou 1 versão.";
+    }
     return {
       status: "failed",
       results: [],
-      error: "Generation failed on ACE-Step server. Check Colab logs for GPU/VRAM issues.",
+      error: reason
+        ? `Falhou no servidor: ${reason.slice(0, 160)}`
+        : "Falhou no servidor do Colab. Rode a célula de logs do notebook para ver o motivo.",
     };
   }
 
