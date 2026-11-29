@@ -1,7 +1,7 @@
 "use client";
 
-import React from "react";
-import { Mic, MicOff, Music, Trash2 } from "lucide-react";
+import React, { useRef } from "react";
+import { Mic, Music2, X } from "lucide-react";
 
 interface LyricsEditorProps {
   lyrics: string;
@@ -12,13 +12,12 @@ interface LyricsEditorProps {
 }
 
 const STRUCTURE_TAGS = [
-  "[Verse 1]",
-  "[Chorus]",
-  "[Verse 2]",
-  "[Bridge]",
-  "[Outro]",
-  "[Intro]",
-  "[Drop]",
+  { tag: "[Intro]", label: "Intro" },
+  { tag: "[Verse]", label: "Verso" },
+  { tag: "[Pre-Chorus]", label: "Pré-refrão" },
+  { tag: "[Chorus]", label: "Refrão" },
+  { tag: "[Bridge]", label: "Ponte" },
+  { tag: "[Outro]", label: "Final" },
 ];
 
 export const LyricsEditor: React.FC<LyricsEditorProps> = ({
@@ -28,104 +27,98 @@ export const LyricsEditor: React.FC<LyricsEditorProps> = ({
   onToggleInstrumental,
   disabled,
 }) => {
+  const ref = useRef<HTMLTextAreaElement>(null);
+
   const insertTag = (tag: string) => {
-    if (isInstrumental) return;
-    const newText = lyrics ? `${lyrics.trim()}\n\n${tag}\n` : `${tag}\n`;
-    onChange(newText);
+    const el = ref.current;
+    if (!el) {
+      onChange(lyrics ? `${lyrics.trimEnd()}\n\n${tag}\n` : `${tag}\n`);
+      return;
+    }
+    const start = el.selectionStart ?? lyrics.length;
+    const before = lyrics.slice(0, start);
+    const after = lyrics.slice(start);
+    const prefix = before && !before.endsWith("\n\n") ? (before.endsWith("\n") ? "\n" : "\n\n") : "";
+    const insert = `${prefix}${tag}\n`;
+    onChange(before + insert + after);
+    requestAnimationFrame(() => {
+      el.focus();
+      const pos = start + insert.length;
+      el.setSelectionRange(pos, pos);
+    });
   };
 
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-purple-400">
-          <Music className="h-3.5 w-3.5" />
-          Lyrics & Song Structure
-        </label>
+  const lines = lyrics.split("\n").filter((l) => l.trim() && !l.trim().startsWith("[")).length;
 
-        {/* Instrumental toggle */}
-        <div className="flex items-center gap-2">
+  return (
+    <section className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <span className="label">Letra</span>
+        <div className="seg">
           <button
             type="button"
-            onClick={() => onToggleInstrumental(!isInstrumental)}
-            className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-all ${
-              isInstrumental
-                ? "border-cyan-500/50 bg-cyan-950/40 text-cyan-300"
-                : "border-slate-800 bg-slate-900/60 text-slate-400 hover:border-slate-700 hover:text-slate-200"
-            }`}
+            onClick={() => onToggleInstrumental(false)}
+            className={`seg-item ${!isInstrumental ? "seg-item-active" : ""}`}
           >
-            {isInstrumental ? (
-              <>
-                <MicOff className="h-3 w-3 text-cyan-400" />
-                <span>Instrumental Mode (No Vocals)</span>
-              </>
-            ) : (
-              <>
-                <Mic className="h-3 w-3 text-purple-400" />
-                <span>Vocal Mode</span>
-              </>
-            )}
+            <Mic className="h-3.5 w-3.5" /> Com voz
           </button>
-
-          {!isInstrumental && lyrics && (
-            <button
-              type="button"
-              onClick={() => onChange("")}
-              className="rounded-lg p-1 text-slate-500 hover:text-rose-400 transition-colors"
-              title="Clear lyrics"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => onToggleInstrumental(true)}
+            className={`seg-item ${isInstrumental ? "seg-item-active" : ""}`}
+          >
+            <Music2 className="h-3.5 w-3.5" /> Instrumental
+          </button>
         </div>
       </div>
 
       {isInstrumental ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-800 bg-slate-900/30 p-8 text-center">
-          <MicOff className="mb-2 h-8 w-8 text-slate-600" />
-          <h4 className="text-sm font-semibold text-slate-300">
-            Instrumental Mode Activated
-          </h4>
-          <p className="mt-1 max-w-sm text-xs text-slate-500">
-            The model will generate pure musical composition without vocal synthesis based on your style prompt.
-          </p>
+        <div className="rounded-xl border border-dashed border-white/10 px-4 py-6 text-center">
+          <Music2 className="mx-auto h-5 w-5 text-zinc-500" />
+          <p className="mt-2 text-[14px] text-zinc-300">Sem vocais</p>
+          <p className="hint mt-0.5">A música será criada só com instrumentos, a partir do estilo.</p>
         </div>
       ) : (
-        <div className="space-y-2">
-          {/* Tag buttons */}
+        <>
+          <div className="rounded-xl border border-white/[0.08] bg-ink-850 transition focus-within:border-violet-400/60 focus-within:ring-4 focus-within:ring-violet-500/10">
+            <textarea
+              ref={ref}
+              value={lyrics}
+              onChange={(e) => onChange(e.target.value)}
+              placeholder={"[Verse]\nEscreva sua letra aqui…\n\n[Chorus]\nO refrão que gruda na cabeça"}
+              rows={7}
+              disabled={disabled}
+              className="block min-h-[160px] w-full resize-y bg-transparent px-3.5 pt-3 text-[15px] leading-7 text-zinc-100 placeholder:text-zinc-500 focus:outline-none disabled:opacity-50"
+            />
+            <div className="flex items-center justify-between px-3.5 pb-2 text-[12px] text-zinc-600">
+              <span className="tabular-nums">{lines} {lines === 1 ? "linha" : "linhas"}</span>
+              {lyrics && (
+                <button
+                  type="button"
+                  onClick={() => onChange("")}
+                  className="inline-flex items-center gap-1 text-zinc-500 transition hover:text-zinc-200"
+                >
+                  <X className="h-3.5 w-3.5" /> Limpar
+                </button>
+              )}
+            </div>
+          </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-medium text-slate-500 mr-1">
-              Insert:
-            </span>
-            {STRUCTURE_TAGS.map((tag) => (
+            <span className="hint mr-1">Inserir:</span>
+            {STRUCTURE_TAGS.map((t) => (
               <button
-                key={tag}
+                key={t.tag}
                 type="button"
-                onClick={() => insertTag(tag)}
+                onClick={() => insertTag(t.tag)}
                 disabled={disabled}
-                className="rounded-md border border-purple-500/20 bg-purple-950/20 px-2 py-0.5 text-[11px] font-mono font-medium text-purple-300 hover:border-purple-500/50 hover:bg-purple-900/40 transition-all disabled:opacity-40"
+                className="chip px-2.5 py-1 text-[12px]"
               >
-                {tag}
+                {t.label}
               </button>
             ))}
           </div>
-
-          {/* Lyrics area */}
-          <div className="relative rounded-2xl border border-slate-800 bg-slate-900/60 p-3 transition-all focus-within:border-purple-500/50 focus-within:shadow-neon-violet/20">
-            <textarea
-              value={lyrics}
-              onChange={(e) => onChange(e.target.value)}
-              placeholder="Write your lyrics here or use structure tags:&#10;&#10;[Verse 1]&#10;In neon streets the rain will fall&#10;Echoes dancing on the wall...&#10;&#10;[Chorus]&#10;Fly through the digital sky..."
-              rows={6}
-              disabled={disabled}
-              className="w-full resize-y font-mono text-sm leading-relaxed text-slate-100 placeholder-slate-600 focus:outline-none disabled:opacity-50"
-            />
-            <div className="mt-2 flex items-center justify-between border-t border-slate-800/80 pt-2 text-[11px] text-slate-500 font-mono">
-              <span>{lyrics.split("\n").filter((l) => l.trim()).length} lines</span>
-              <span>{lyrics.trim() ? lyrics.trim().split(/\s+/).length : 0} words</span>
-            </div>
-          </div>
-        </div>
+        </>
       )}
-    </div>
+    </section>
   );
 };

@@ -3,73 +3,157 @@
 @tailwind utilities;
 
 :root {
-  --background: #030712;
-  --foreground: #f9fafb;
+  color-scheme: dark;
+}
+
+html,
+body {
+  background: #08080a;
 }
 
 body {
-  color: var(--foreground);
-  background-color: var(--background);
-  font-feature-settings: "rlig" 1, "calt" 1;
   overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+  font-feature-settings: "cv11", "ss01";
 }
 
-/* Custom Futuristic Scrollbars */
+@layer components {
+  .panel {
+    @apply rounded-2xl border border-white/[0.06] bg-ink-900/80;
+  }
+  .label {
+    @apply text-[13px] font-medium text-zinc-300;
+  }
+  .hint {
+    @apply text-[12px] text-zinc-500;
+  }
+  .field {
+    @apply w-full rounded-xl border border-white/[0.08] bg-ink-850 px-3.5 py-2.5 text-[14px] text-zinc-100 transition placeholder:text-zinc-500 focus:border-violet-400/60 focus:outline-none focus:ring-4 focus:ring-violet-500/10 disabled:opacity-50;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[13px] text-zinc-300 transition hover:border-white/20 hover:bg-white/[0.06] hover:text-white disabled:opacity-40;
+  }
+  .chip-active {
+    @apply border-violet-400/50 bg-violet-500/15 text-violet-100 hover:border-violet-400/70 hover:bg-violet-500/20;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-zinc-300 transition hover:bg-white/[0.06] hover:text-white disabled:pointer-events-none disabled:opacity-40;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-[14px] font-medium text-zinc-100 transition hover:border-white/20 hover:bg-white/[0.08] disabled:pointer-events-none disabled:opacity-40;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-[14px] font-semibold text-ink-950 transition hover:bg-zinc-200 disabled:pointer-events-none disabled:opacity-40;
+  }
+  .icon-btn {
+    @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-white/[0.06] hover:text-white disabled:pointer-events-none disabled:opacity-40;
+  }
+  .seg {
+    @apply flex rounded-xl border border-white/[0.06] bg-ink-850 p-1;
+  }
+  .seg-item {
+    @apply flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-medium text-zinc-400 transition hover:text-zinc-200 disabled:opacity-40;
+  }
+  .seg-item-active {
+    @apply bg-ink-700 text-white shadow-sm hover:text-white;
+  }
+  .text-gradient {
+    @apply bg-brand bg-clip-text text-transparent;
+  }
+}
+
+/* Background glow */
+.bg-aurora {
+  background:
+    radial-gradient(60rem 28rem at 8% -12%, rgba(124, 58, 237, 0.16), transparent 60%),
+    radial-gradient(48rem 26rem at 100% -8%, rgba(219, 39, 119, 0.09), transparent 60%);
+}
+
+/* Range sliders */
+input[type="range"].range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 18px;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"].range:focus {
+  outline: none;
+}
+input[type="range"].range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    #c4b5fd var(--fill, 0%),
+    rgba(255, 255, 255, 0.12) var(--fill, 0%)
+  );
+}
+input[type="range"].range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.25);
+  transition: transform 0.15s;
+}
+input[type="range"].range:hover::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+input[type="range"].range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+input[type="range"].range::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: #c4b5fd;
+}
+input[type="range"].range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+}
+
+/* Scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
+}
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.6);
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(0, 242, 254, 0.3);
-  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 242, 254, 0.6);
+  background: rgba(255, 255, 255, 0.2);
+  background-clip: padding-box;
 }
 
-/* Glassmorphism Classes */
-.glass-panel {
-  background: rgba(15, 23, 42, 0.65);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.4);
+::selection {
+  background: rgba(139, 92, 246, 0.35);
+  color: #fff;
 }
 
-.glass-panel-glow {
-  background: rgba(15, 23, 42, 0.75);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(0, 242, 254, 0.25);
-  box-shadow: 0 0 25px -5px rgba(0, 242, 254, 0.15), 0 8px 32px 0 rgba(0, 0, 0, 0.5);
-}
-
-.neon-text-cyan {
-  color: #00f2fe;
-  text-shadow: 0 0 12px rgba(0, 242, 254, 0.5);
-}
-
-.neon-text-violet {
-  color: #c084fc;
-  text-shadow: 0 0 12px rgba(192, 132, 252, 0.5);
-}
-
-.neon-border-cyan {
-  border-color: rgba(0, 242, 254, 0.4);
-  box-shadow: 0 0 15px -3px rgba(0, 242, 254, 0.25);
-}
-
-.neon-border-violet {
-  border-color: rgba(168, 85, 247, 0.4);
-  box-shadow: 0 0 15px -3px rgba(168, 85, 247, 0.25);
-}
-
-/* Animated gradient background */
-.bg-cyber-gradient {
-  background: radial-gradient(circle at 15% 20%, rgba(0, 242, 254, 0.08) 0%, transparent 40%),
-              radial-gradient(circle at 85% 80%, rgba(147, 51, 234, 0.09) 0%, transparent 45%),
-              #030712;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

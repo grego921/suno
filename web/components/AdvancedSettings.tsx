@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { GenerationParams } from "../lib/types";
-import { ChevronDown, ChevronUp, Cpu, Sliders, Dices, Clock, Layers } from "lucide-react";
+import { ChevronDown, Dices } from "lucide-react";
 
 interface AdvancedSettingsProps {
   params: GenerationParams;
@@ -11,7 +11,7 @@ interface AdvancedSettingsProps {
   disabled?: boolean;
 }
 
-const DURATION_PRESETS = [15, 30, 60, 90, 120, 180, 240];
+const DURATIONS = [30, 60, 120, 180, 240];
 
 const KEY_SCALES = [
   "auto",
@@ -29,211 +29,107 @@ const KEY_SCALES = [
 ];
 
 const TIME_SIGNATURES = [
-  { value: "auto", label: "Auto" },
-  { value: "4", label: "4/4 (Common)" },
-  { value: "3", label: "3/4 (Waltz)" },
-  { value: "2", label: "2/4 (March)" },
-  { value: "6", label: "6/8 (Compound)" },
+  { value: "auto", label: "Automático" },
+  { value: "4", label: "4/4" },
+  { value: "3", label: "3/4 (valsa)" },
+  { value: "2", label: "2/4" },
+  { value: "6", label: "6/8" },
 ];
 
 const LANGUAGES = [
-  { code: "en", name: "English" },
-  { code: "pt", name: "Portuguese" },
-  { code: "es", name: "Spanish" },
-  { code: "ja", name: "Japanese" },
-  { code: "zh", name: "Chinese" },
-  { code: "fr", name: "French" },
-  { code: "ko", name: "Korean" },
-  { code: "de", name: "German" },
+  { code: "pt", name: "Português" },
+  { code: "en", name: "Inglês" },
+  { code: "es", name: "Espanhol" },
+  { code: "fr", name: "Francês" },
+  { code: "de", name: "Alemão" },
+  { code: "ja", name: "Japonês" },
+  { code: "ko", name: "Coreano" },
+  { code: "zh", name: "Chinês" },
 ];
+
+const fmtDur = (s: number) => (s < 60 ? `${s}s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
+
+const Field: React.FC<{ label: string; hint?: string; children: React.ReactNode; right?: React.ReactNode }> = ({
+  label,
+  hint,
+  children,
+  right,
+}) => (
+  <div className="space-y-1.5">
+    <div className="flex items-center justify-between">
+      <span className="label">{label}</span>
+      {right}
+    </div>
+    {children}
+    {hint && <p className="hint">{hint}</p>}
+  </div>
+);
 
 export const AdvancedSettings: React.FC<AdvancedSettingsProps> = ({
   params,
   onChange,
-  availableModels = ["acestep-v15-turbo", "acestep-v15-base"],
+  availableModels = ["acestep-v15-turbo"],
   disabled,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const stepsFill = ((params.inferenceSteps - 1) / 19) * 100;
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/50 backdrop-blur-md">
-      {/* Header bar / Quick duration & variations */}
-      <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-        {/* Duration Controls */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-300">
-            <Clock className="h-4 w-4 text-cyan-400" />
-            <span>Duration:</span>
-          </div>
-          <div className="flex items-center gap-1">
-            {DURATION_PRESETS.map((sec) => (
-              <button
-                key={sec}
-                type="button"
-                onClick={() => onChange({ duration: sec })}
-                disabled={disabled}
-                className={`rounded-lg px-2 py-1 text-xs font-medium transition-all ${
-                  params.duration === sec
-                    ? "border border-cyan-500/50 bg-cyan-500/20 text-cyan-200"
-                    : "border border-slate-800 bg-slate-900/60 text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                {sec}s
-              </button>
-            ))}
-          </div>
+    <section className="space-y-4">
+      {/* Duração */}
+      <Field label="Duração">
+        <div className="seg">
+          {DURATIONS.map((sec) => (
+            <button
+              key={sec}
+              type="button"
+              onClick={() => onChange({ duration: sec })}
+              disabled={disabled}
+              className={`seg-item tabular-nums ${params.duration === sec ? "seg-item-active" : ""}`}
+            >
+              {fmtDur(sec)}
+            </button>
+          ))}
         </div>
+      </Field>
 
-        {/* Variations (Batch size) & Toggle button */}
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <span className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-slate-300">
-              <Layers className="h-3.5 w-3.5 text-purple-400" />
-              Variations:
-            </span>
-            <div className="flex items-center gap-1">
-              {[1, 2, 3, 4].map((count) => (
-                <button
-                  key={count}
-                  type="button"
-                  onClick={() => onChange({ batchSize: count })}
-                  disabled={disabled}
-                  className={`h-7 w-7 rounded-lg text-xs font-bold transition-all ${
-                    params.batchSize === count
-                      ? "border border-purple-500/50 bg-purple-600/30 text-purple-200"
-                      : "border border-slate-800 bg-slate-900/60 text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  {count}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setIsOpen(!isOpen)}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-700/60 bg-slate-800/40 px-3 py-1.5 text-xs font-medium text-slate-300 transition-all hover:border-slate-600 hover:text-white"
-          >
-            <Sliders className="h-3.5 w-3.5 text-cyan-400" />
-            <span>Advanced</span>
-            {isOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-          </button>
+      {/* Versões */}
+      <Field label="Versões" hint="Quantas variações criar de uma vez. Mais versões levam mais tempo.">
+        <div className="seg">
+          {[1, 2, 3, 4].map((n) => (
+            <button
+              key={n}
+              type="button"
+              onClick={() => onChange({ batchSize: n })}
+              disabled={disabled}
+              className={`seg-item ${params.batchSize === n ? "seg-item-active" : ""}`}
+            >
+              {n}
+            </button>
+          ))}
         </div>
-      </div>
+      </Field>
 
-      {/* Collapsible Content */}
-      {isOpen && (
-        <div className="border-t border-slate-800/80 p-4 space-y-4 text-xs">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {/* Model Selection */}
-            <div>
-              <label className="block font-medium text-slate-300 mb-1">
-                DiT Model
-              </label>
-              <select
-                value={params.model}
-                onChange={(e) => onChange({ model: e.target.value })}
-                disabled={disabled}
-                className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-cyan-500/50 focus:outline-none"
-              >
-                {availableModels.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-            </div>
+      {/* Avançado */}
+      <div className="rounded-xl border border-white/[0.06]">
+        <button
+          type="button"
+          onClick={() => setIsOpen(!isOpen)}
+          aria-expanded={isOpen}
+          className="flex w-full items-center justify-between px-4 py-3 text-[14px] font-medium text-zinc-300 transition hover:text-white"
+        >
+          Opções avançadas
+          <ChevronDown className={`h-4 w-4 text-zinc-500 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+        </button>
 
-            {/* Inference Steps */}
-            <div>
-              <div className="flex justify-between font-medium text-slate-300 mb-1">
-                <span>Inference Steps</span>
-                <span className="font-mono text-cyan-400">{params.inferenceSteps}</span>
-              </div>
-              <input
-                type="range"
-                min={1}
-                max={20}
-                value={params.inferenceSteps}
-                onChange={(e) => onChange({ inferenceSteps: parseInt(e.target.value) || 8 })}
-                disabled={disabled}
-                className="w-full accent-cyan-400"
-              />
-              <div className="flex justify-between text-[10px] text-slate-500">
-                <span>1 (Fast)</span>
-                <span>8 (Optimal Turbo)</span>
-                <span>20 (Detailed)</span>
-              </div>
-            </div>
-
-            {/* BPM Tempo */}
-            <div>
-              <label className="block font-medium text-slate-300 mb-1">
-                Tempo (BPM)
-              </label>
-              <input
-                type="number"
-                min={30}
-                max={300}
-                placeholder="Auto (e.g. 120)"
-                value={params.bpm || ""}
-                onChange={(e) =>
-                  onChange({ bpm: e.target.value ? parseInt(e.target.value) : undefined })
-                }
-                disabled={disabled}
-                className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-cyan-500/50 focus:outline-none"
-              />
-            </div>
-
-            {/* Key & Scale */}
-            <div>
-              <label className="block font-medium text-slate-300 mb-1">
-                Key / Scale
-              </label>
-              <select
-                value={params.keyScale}
-                onChange={(e) => onChange({ keyScale: e.target.value })}
-                disabled={disabled}
-                className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-cyan-500/50 focus:outline-none"
-              >
-                {KEY_SCALES.map((k) => (
-                  <option key={k} value={k}>
-                    {k === "auto" ? "Auto (AI Decides)" : k}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Time Signature */}
-            <div>
-              <label className="block font-medium text-slate-300 mb-1">
-                Time Signature
-              </label>
-              <select
-                value={params.timeSignature}
-                onChange={(e) => onChange({ timeSignature: e.target.value })}
-                disabled={disabled}
-                className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-cyan-500/50 focus:outline-none"
-              >
-                {TIME_SIGNATURES.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Language */}
-            <div>
-              <label className="block font-medium text-slate-300 mb-1">
-                Vocal Language
-              </label>
+        {isOpen && (
+          <div className="grid grid-cols-1 gap-4 border-t border-white/[0.06] p-4 sm:grid-cols-2">
+            <Field label="Idioma da voz">
               <select
                 value={params.vocalLanguage}
                 onChange={(e) => onChange({ vocalLanguage: e.target.value })}
                 disabled={disabled}
-                className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-cyan-500/50 focus:outline-none"
+                className="field"
               >
                 {LANGUAGES.map((l) => (
                   <option key={l.code} value={l.code}>
@@ -241,97 +137,163 @@ export const AdvancedSettings: React.FC<AdvancedSettingsProps> = ({
                   </option>
                 ))}
               </select>
-            </div>
+            </Field>
 
-            {/* Audio Format */}
-            <div>
-              <label className="block font-medium text-slate-300 mb-1">
-                Audio Output Format
-              </label>
+            <Field label="Andamento (BPM)">
+              <input
+                type="number"
+                min={30}
+                max={300}
+                inputMode="numeric"
+                placeholder="Automático"
+                value={params.bpm || ""}
+                onChange={(e) => onChange({ bpm: e.target.value ? parseInt(e.target.value) : undefined })}
+                disabled={disabled}
+                className="field"
+              />
+            </Field>
+
+            <Field label="Tom">
+              <select
+                value={params.keyScale}
+                onChange={(e) => onChange({ keyScale: e.target.value })}
+                disabled={disabled}
+                className="field"
+              >
+                {KEY_SCALES.map((k) => (
+                  <option key={k} value={k}>
+                    {k === "auto" ? "Automático" : k}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            <Field label="Compasso">
+              <select
+                value={params.timeSignature}
+                onChange={(e) => onChange({ timeSignature: e.target.value })}
+                disabled={disabled}
+                className="field"
+              >
+                {TIME_SIGNATURES.map((t) => (
+                  <option key={t.value} value={t.value}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            <Field label="Formato do arquivo">
               <select
                 value={params.audioFormat}
                 onChange={(e) => onChange({ audioFormat: e.target.value })}
                 disabled={disabled}
-                className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-cyan-500/50 focus:outline-none"
+                className="field"
               >
-                <option value="mp3">MP3 (Standard 320k)</option>
-                <option value="wav">WAV (Lossless 16-bit)</option>
-                <option value="flac">FLAC (Lossless Compressed)</option>
-                <option value="opus">OPUS (Efficient Low Bitrate)</option>
-                <option value="aac">AAC (Apple Compatible)</option>
+                <option value="mp3">MP3</option>
+                <option value="wav">WAV (sem perdas)</option>
+                <option value="flac">FLAC (sem perdas)</option>
+                <option value="opus">OPUS</option>
+                <option value="aac">AAC</option>
               </select>
-            </div>
+            </Field>
 
-            {/* Seed Controller */}
-            <div>
-              <div className="flex items-center justify-between font-medium text-slate-300 mb-1">
-                <span>Random Seed</span>
-                <label className="flex items-center gap-1 cursor-pointer">
+            <Field label="Modelo">
+              <select
+                value={params.model}
+                onChange={(e) => onChange({ model: e.target.value })}
+                disabled={disabled}
+                className="field"
+              >
+                {availableModels.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            <Field
+              label="Qualidade (passos)"
+              right={<span className="text-[13px] tabular-nums text-zinc-400">{params.inferenceSteps}</span>}
+              hint="8 é o ideal para o modelo turbo."
+            >
+              <input
+                type="range"
+                min={1}
+                max={20}
+                value={params.inferenceSteps}
+                onChange={(e) => onChange({ inferenceSteps: parseInt(e.target.value) || 8 })}
+                disabled={disabled}
+                className="range w-full"
+                style={{ ["--fill" as any]: `${stepsFill}%` }}
+              />
+            </Field>
+
+            <Field
+              label="Semente"
+              right={
+                <label className="flex cursor-pointer items-center gap-1.5 text-[13px] text-zinc-400">
                   <input
                     type="checkbox"
                     checked={params.useRandomSeed}
                     onChange={(e) => onChange({ useRandomSeed: e.target.checked })}
                     disabled={disabled}
-                    className="rounded border-slate-700 bg-slate-800 text-cyan-400 focus:ring-0"
+                    className="h-3.5 w-3.5 accent-violet-400"
                   />
-                  <span className="text-[11px] text-slate-400">Random</span>
+                  Aleatória
                 </label>
-              </div>
-              <div className="flex items-center gap-1">
+              }
+            >
+              <div className="flex gap-2">
                 <input
                   type="number"
+                  inputMode="numeric"
                   value={params.useRandomSeed ? "" : params.seed}
-                  onChange={(e) =>
-                    onChange({
-                      seed: parseInt(e.target.value) || 0,
-                      useRandomSeed: false,
-                    })
-                  }
-                  placeholder={params.useRandomSeed ? "Auto (-1)" : "Enter seed"}
+                  onChange={(e) => onChange({ seed: parseInt(e.target.value) || 0, useRandomSeed: false })}
+                  placeholder={params.useRandomSeed ? "Aleatória" : "Número"}
                   disabled={disabled || params.useRandomSeed}
-                  className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-cyan-500/50 focus:outline-none disabled:opacity-40"
+                  className="field"
                 />
-                {!params.useRandomSeed && (
-                  <button
-                    type="button"
-                    onClick={() => onChange({ seed: Math.floor(Math.random() * 1000000) })}
-                    disabled={disabled}
-                    className="rounded-xl border border-slate-800 bg-slate-800/60 p-2 text-slate-400 hover:text-white"
-                    title="Roll random seed"
-                  >
-                    <Dices className="h-4 w-4" />
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => onChange({ seed: Math.floor(Math.random() * 1_000_000), useRandomSeed: false })}
+                  disabled={disabled}
+                  className="icon-btn h-auto w-11 border border-white/[0.08] bg-ink-850"
+                  title="Sortear semente"
+                >
+                  <Dices className="h-4 w-4" />
+                </button>
               </div>
-            </div>
-          </div>
+            </Field>
 
-          {/* Thinking Mode Switch (5Hz LM semantic token guidance) */}
-          <div className="flex items-center justify-between rounded-xl border border-cyan-500/20 bg-cyan-950/20 p-3">
-            <div className="flex items-center gap-3">
-              <Cpu className="h-5 w-5 text-cyan-400" />
+            <div className="flex items-start justify-between gap-4 rounded-xl bg-white/[0.02] p-3 sm:col-span-2">
               <div>
-                <span className="font-semibold text-cyan-300">
-                  Thinking Mode (5Hz Language Model Planning)
-                </span>
-                <p className="text-[11px] text-slate-400">
-                  Uses the 5Hz LM to generate semantic audio codes before diffusion synthesis for enhanced song cohesion and composition.
+                <p className="label">Modo &ldquo;pensar&rdquo;</p>
+                <p className="hint mt-0.5">
+                  A IA planeja a composição antes de gerar. Pode melhorar a coesão, mas fica mais lento.
                 </p>
               </div>
-            </div>
-            <label className="relative inline-flex items-center cursor-pointer">
-              <input
-                type="checkbox"
-                checked={params.thinking}
-                onChange={(e) => onChange({ thinking: e.target.checked })}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={params.thinking}
+                onClick={() => onChange({ thinking: !params.thinking })}
                 disabled={disabled}
-                className="sr-only peer"
-              />
-              <div className="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-500"></div>
-            </label>
+                className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition ${
+                  params.thinking ? "bg-violet-500" : "bg-ink-600"
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
+                    params.thinking ? "left-[22px]" : "left-0.5"
+                  }`}
+                />
+              </button>
+            </div>
           </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </section>
   );
 };

@@ -1,23 +1,38 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { Inter, Space_Grotesk } from "next/font/google";
 import "./globals.css";
+import { BRAND, BRAND_TAGLINE } from "../lib/brand";
+
+const sans = Inter({
+  subsets: ["latin"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const display = Space_Grotesk({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-display",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
-  title: "Suno AI Music Studio — Powered by ACE-Step 1.5",
+  title: `${BRAND} · ${BRAND_TAGLINE}`,
   description:
-    "Futuristic open source AI music generator powered by ACE-Step 1.5. Generate high quality songs, beats, and instruments directly in your browser.",
-  keywords: ["AI Music", "Suno", "ACE-Step 1.5", "Music Generator", "Text to Music", "Open Source AI"],
-  authors: [{ name: "ACE-Step Community" }],
-  viewport: "width=device-width, initial-scale=1, maximum-scale=1",
+    "Crie músicas completas com IA a partir de um texto e da sua letra. Open source, rodando o ACE-Step 1.5 no Google Colab.",
+  keywords: ["música com IA", "gerador de música", "ACE-Step", "open source", "text to music"],
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#08080a",
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="dark">
-      <body className="min-h-screen bg-cyber-gradient text-slate-100 antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+    <html lang="pt-BR" className={`${sans.variable} ${display.variable}`}>
+      <body className="min-h-dvh bg-ink-950 font-sans text-[15px] text-zinc-100 antialiased">
         {children}
       </body>
     </html>

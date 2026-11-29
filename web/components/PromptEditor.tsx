@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { Sparkles, Wand2, RefreshCw } from "lucide-react";
+import React from "react";
+import { Dices, Loader2, Wand2 } from "lucide-react";
 
 interface PromptEditorProps {
   prompt: string;
@@ -13,23 +13,25 @@ interface PromptEditorProps {
   disabled?: boolean;
 }
 
+// Mantidos em inglês: o modelo entende melhor os estilos em inglês.
 const PRESET_TAGS = [
-  "Cyberpunk",
+  "Pop",
+  "Lo-fi Hip Hop",
   "Synthwave",
-  "80s Retro",
-  "Pop Rock",
-  "Lo-Fi Hip Hop",
-  "Cinematic Orchestral",
-  "EDM Anthem",
-  "Heavy Metal",
-  "Acoustic Folk",
-  "Anime OST",
-  "Future Bass",
-  "Chillout Ambient",
-  "Darkwave",
+  "Rock",
+  "EDM",
+  "Trap",
+  "Funk",
+  "Sertanejo",
   "R&B Soul",
-  "Jazz Fusion",
+  "Jazz",
+  "Cinematic",
+  "Acoustic",
+  "Ambient",
+  "Metal",
 ];
+
+const MAX = 500;
 
 export const PromptEditor: React.FC<PromptEditorProps> = ({
   prompt,
@@ -40,97 +42,78 @@ export const PromptEditor: React.FC<PromptEditorProps> = ({
   isEnhancing,
   disabled,
 }) => {
-  const addTag = (tag: string) => {
-    if (!prompt.trim()) {
-      onChange(tag);
+  const has = (tag: string) => prompt.toLowerCase().includes(tag.toLowerCase());
+
+  const toggleTag = (tag: string) => {
+    if (has(tag)) {
+      const parts = prompt
+        .split(",")
+        .map((p) => p.trim())
+        .filter((p) => p && p.toLowerCase() !== tag.toLowerCase());
+      onChange(parts.join(", "));
       return;
     }
-    const lowerPrompt = prompt.toLowerCase();
-    if (!lowerPrompt.includes(tag.toLowerCase())) {
-      onChange(`${prompt.trim()}, ${tag}`);
-    }
+    onChange(prompt.trim() ? `${prompt.trim().replace(/,$/, "")}, ${tag}` : tag);
   };
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-cyan-400">
-          <Sparkles className="h-3.5 w-3.5" />
-          Music Style & Prompt
+    <section className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor="prompt" className="label">
+          Estilo da música
         </label>
-        <div className="flex items-center gap-2">
-          {/* Enhance button */}
-          <button
-            type="button"
-            onClick={onEnhancePrompt}
-            disabled={disabled || isEnhancing || !prompt.trim()}
-            className="flex items-center gap-1.5 rounded-lg border border-purple-500/30 bg-purple-950/30 px-2.5 py-1 text-xs font-medium text-purple-300 transition-all hover:border-purple-500/60 hover:bg-purple-900/40 disabled:opacity-40"
-            title="Use ACE-Step LLM to refine and format your prompt"
-          >
-            {isEnhancing ? (
-              <RefreshCw className="h-3 w-3 animate-spin text-purple-400" />
-            ) : (
-              <Wand2 className="h-3 w-3 text-purple-400" />
-            )}
-            <span>Enhance</span>
-          </button>
-
-          {/* Inspire Me button */}
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={onInspireMe}
             disabled={disabled || isInspiring}
-            className="flex items-center gap-1.5 rounded-lg border border-cyan-500/30 bg-cyan-950/30 px-2.5 py-1 text-xs font-medium text-cyan-300 transition-all hover:border-cyan-500/60 hover:bg-cyan-900/40 disabled:opacity-40"
-            title="Fetch a curated random sample prompt and lyrics"
+            className="btn-ghost"
+            title="Gera uma ideia aleatória de estilo e letra"
           >
-            {isInspiring ? (
-              <RefreshCw className="h-3 w-3 animate-spin text-cyan-400" />
-            ) : (
-              <Sparkles className="h-3 w-3 text-cyan-400" />
-            )}
-            <span>Inspire Me</span>
+            {isInspiring ? <Loader2 className="h-4 w-4 animate-spin" /> : <Dices className="h-4 w-4" />}
+            Inspirar
+          </button>
+          <button
+            type="button"
+            onClick={onEnhancePrompt}
+            disabled={disabled || isEnhancing || !prompt.trim()}
+            className="btn-ghost"
+            title="A IA reescreve sua descrição com mais detalhes"
+          >
+            {isEnhancing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
+            Melhorar
           </button>
         </div>
       </div>
 
-      {/* Main Textarea */}
-      <div className="relative rounded-2xl border border-slate-800 bg-slate-900/60 p-3 transition-all focus-within:border-cyan-500/50 focus-within:shadow-neon-cyan/20">
+      <div className="rounded-xl border border-white/[0.08] bg-ink-850 transition focus-within:border-violet-400/60 focus-within:ring-4 focus-within:ring-violet-500/10">
         <textarea
+          id="prompt"
           value={prompt}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder="Describe your track style, genre, instruments, and vibe (e.g., upbeat cyberpunk synthwave with energetic electric guitar and driving bass)..."
+          onChange={(e) => onChange(e.target.value.slice(0, MAX))}
+          placeholder="Ex.: pop eletrônico animado, voz feminina, sintetizadores brilhantes, refrão marcante"
           rows={3}
           disabled={disabled}
-          className="w-full resize-none bg-transparent text-sm text-slate-100 placeholder-slate-500 focus:outline-none disabled:opacity-50"
+          className="block w-full resize-none bg-transparent px-3.5 pt-3 text-[15px] leading-relaxed text-zinc-100 placeholder:text-zinc-500 focus:outline-none disabled:opacity-50"
         />
-
-        {/* Character count / helper */}
-        <div className="mt-2 flex items-center justify-between border-t border-slate-800/80 pt-2 text-[11px] text-slate-400">
-          <span>Click tags below to append genres and instruments</span>
-          <span className="font-mono text-slate-500">{prompt.length} chars</span>
+        <div className="flex justify-end px-3.5 pb-2 text-[12px] tabular-nums text-zinc-600">
+          {prompt.length}/{MAX}
         </div>
       </div>
 
-      {/* Quick tag chips */}
       <div className="flex flex-wrap gap-1.5">
-        {PRESET_TAGS.map((tag) => {
-          const isSelected = prompt.toLowerCase().includes(tag.toLowerCase());
-          return (
-            <button
-              key={tag}
-              type="button"
-              onClick={() => addTag(tag)}
-              className={`rounded-full px-2.5 py-1 text-xs font-medium transition-all ${
-                isSelected
-                  ? "border border-cyan-500/40 bg-cyan-500/15 text-cyan-300 shadow-sm shadow-cyan-500/10"
-                  : "border border-slate-800/80 bg-slate-900/40 text-slate-400 hover:border-slate-700 hover:text-slate-200"
-              }`}
-            >
-              +{tag}
-            </button>
-          );
-        })}
+        {PRESET_TAGS.map((tag) => (
+          <button
+            key={tag}
+            type="button"
+            onClick={() => toggleTag(tag)}
+            disabled={disabled}
+            className={`chip ${has(tag) ? "chip-active" : ""}`}
+          >
+            {tag}
+          </button>
+        ))}
       </div>
-    </div>
+    </section>
   );
 };

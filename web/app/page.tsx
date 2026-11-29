@@ -1,13 +1,7 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
-import {
-  BackendConfig,
-  GenerationParams,
-  GenerationResult,
-  GenerationTask,
-  ServerStats,
-} from "../lib/types";
+import React, { useEffect, useState } from "react";
+import { BackendConfig, GenerationParams, GenerationResult, GenerationTask, ServerStats } from "../lib/types";
 import {
   checkHealth,
   fetchAvailableModels,
@@ -29,7 +23,7 @@ import {
   saveStoredTasks,
 } from "../lib/storage";
 
-import { Header } from "../components/Header";
+import { MobileHeader, Sidebar, View } from "../components/Header";
 import { PromptEditor } from "../components/PromptEditor";
 import { LyricsEditor } from "../components/LyricsEditor";
 import { AdvancedSettings } from "../components/AdvancedSettings";
@@ -38,28 +32,28 @@ import { HistoryList } from "../components/HistoryList";
 import { AudioPlayer } from "../components/AudioPlayer";
 import { SettingsModal } from "../components/SettingsModal";
 
-import { Play, Sparkles, Wand2, Zap } from "lucide-react";
+import { AlertCircle, Loader2, Sparkles, X } from "lucide-react";
 
 export default function HomePage() {
-  // Backend connection state
   const [config, setConfig] = useState<BackendConfig>({
     apiUrl: "",
     token: "",
     isConnected: false,
     isChecking: false,
-    models: ["acestep-v15-turbo", "acestep-v15-base"],
+    models: ["acestep-v15-turbo"],
     defaultModel: "acestep-v15-turbo",
   });
   const [stats, setStats] = useState<ServerStats | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [view, setView] = useState<View>("create");
+  const [notice, setNotice] = useState<string | null>(null);
 
-  // Generation parameters state
   const [params, setParams] = useState<GenerationParams>({
     prompt: "",
     lyrics: "",
     isInstrumental: false,
     duration: 60,
-    batchSize: 2,
+    batchSize: 1,
     model: "acestep-v15-turbo",
     inferenceSteps: 8,
     guidanceScale: 7.0,
@@ -68,53 +62,42 @@ export default function HomePage() {
     bpm: undefined,
     keyScale: "auto",
     timeSignature: "auto",
-    vocalLanguage: "en",
+    vocalLanguage: "pt",
     audioFormat: "mp3",
     thinking: false,
   });
 
-  // UI state
   const [isCreating, setIsCreating] = useState(false);
   const [isInspiring, setIsInspiring] = useState(false);
   const [isEnhancing, setIsEnhancing] = useState(false);
 
-  // Tasks & History
   const [tasks, setTasks] = useState<GenerationTask[]>([]);
   const [history, setHistory] = useState<GenerationResult[]>([]);
 
-  // Audio Player State
   const [currentTrack, setCurrentTrack] = useState<GenerationResult | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
 
-  // Initialize from storage & URL params
   useEffect(() => {
-    // 1. Check if ?api=... and &token=... are in URL
     extractAndSaveUrlParams();
-
-    // 2. Load config from storage
     const storedCfg = getStoredConfig();
-    setConfig(storedCfg);
-
-    // 3. Load tasks & history
-    const storedHistory = getStoredHistory();
-    setHistory(storedHistory);
-
-    const storedTasks = getStoredTasks();
-    setTasks(storedTasks);
-
-    // 4. If API URL is present, test connection immediately
-    if (storedCfg.apiUrl) {
-      testConnection(storedCfg.apiUrl, storedCfg.token);
-    }
+    setConfig((c) => ({ ...c, ...storedCfg, models: c.models }));
+    setHistory(getStoredHistory());
+    setTasks(getStoredTasks());
+    if (storedCfg.apiUrl) testConnection(storedCfg.apiUrl, storedCfg.token);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const showError = (msg: string) => {
+    setNotice(msg);
+    window.setTimeout(() => setNotice((n) => (n === msg ? null : n)), 7000);
+  };
 
   const testConnection = async (apiUrl: string, token: string) => {
     setConfig((prev) => ({ ...prev, isChecking: true }));
     const res = await checkHealth(apiUrl, token);
 
-    let models = ["acestep-v15-turbo", "acestep-v15-base"];
+    let models = ["acestep-v15-turbo"];
     let defaultModel = "acestep-v15-turbo";
-    let serverStats: ServerStats | null = null;
 
     if (res.ok) {
       const modelInfo = await fetchAvailableModels(apiUrl, token);
@@ -123,8 +106,7 @@ export default function HomePage() {
         defaultModel = modelInfo.defaultModel;
         setParams((p) => ({ ...p, model: defaultModel }));
       }
-      serverStats = await fetchServerStats(apiUrl, token);
-      setStats(serverStats);
+      setStats(await fetchServerStats(apiUrl, token));
     }
 
     setConfig((prev) => ({
@@ -140,37 +122,25 @@ export default function HomePage() {
     }));
   };
 
-  // Polling queue for running tasks
+  // Poll running tasks
   useEffect(() => {
-    const activeTasks = tasks.filter(
-      (t) => t.status === "queued" || t.status === "running"
-    );
-
-    if (activeTasks.length === 0) return;
+    const activeTasks = tasks.filter((t) => t.status === "queued" || t.status === "running");
+    if (activeTasks.length === 0 || !config.apiUrl) return;
 
     const interval = setInterval(async () => {
       for (const task of activeTasks) {
         try {
           const res = await queryTaskStatus(config, task.taskId);
-
           if (res.status === "succeeded") {
             setTasks((prev) => {
               const updated = prev.map((t) =>
-                t.id === task.id
-                  ? { ...t, status: "succeeded" as const, results: res.results }
-                  : t
+                t.id === task.id ? { ...t, status: "succeeded" as const, results: res.results } : t
               );
               saveStoredTasks(updated);
               return updated;
             });
-
-            // Save results to history
-            res.results.forEach((r) => {
-              saveResultToHistory(r);
-            });
+            res.results.forEach((r) => saveResultToHistory(r));
             setHistory(getStoredHistory());
-
-            // Auto-load first result into player if player is idle
             if (res.results.length > 0 && !currentTrack) {
               setCurrentTrack(res.results[0]);
               setIsPlaying(true);
@@ -178,39 +148,39 @@ export default function HomePage() {
           } else if (res.status === "failed") {
             setTasks((prev) => {
               const updated = prev.map((t) =>
-                t.id === task.id
-                  ? { ...t, status: "failed" as const, error: res.error }
-                  : t
+                t.id === task.id ? { ...t, status: "failed" as const, error: res.error } : t
               );
               saveStoredTasks(updated);
               return updated;
             });
           }
-        } catch (e: any) {
+        } catch (e) {
           console.warn("Error polling task:", e);
         }
       }
-    }, 2500);
+    }, 3000);
 
     return () => clearInterval(interval);
   }, [tasks, config, currentTrack]);
 
-  // Handle generation submission
-  const handleGenerate = async () => {
-    if (!params.prompt.trim()) {
-      alert("Please enter a style or prompt description for your song.");
-      return;
-    }
-
+  const requireConnection = () => {
     if (!config.apiUrl) {
       setIsSettingsOpen(true);
+      return false;
+    }
+    return true;
+  };
+
+  const handleGenerate = async () => {
+    if (!params.prompt.trim()) {
+      showError("Descreva o estilo da música antes de criar.");
       return;
     }
+    if (!requireConnection()) return;
 
     setIsCreating(true);
     try {
       const { taskId, queuePosition } = await releaseGenerationTask(config, params);
-
       const newTask: GenerationTask = {
         id: `task-${Date.now()}`,
         taskId,
@@ -223,23 +193,22 @@ export default function HomePage() {
         batchSize: params.batchSize,
         results: [],
       };
-
-      const updatedTasks = [newTask, ...tasks];
-      setTasks(updatedTasks);
-      saveStoredTasks(updatedTasks);
+      const updated = [newTask, ...tasks];
+      setTasks(updated);
+      saveStoredTasks(updated);
+      if (window.matchMedia("(max-width: 1023px)").matches) {
+        setView("library");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
     } catch (err: any) {
-      alert(`Generation failed to start: ${err.message}`);
+      showError(`Não foi possível começar: ${err.message}`);
     } finally {
       setIsCreating(false);
     }
   };
 
-  // Handle Inspire Me / Random Sample
   const handleInspireMe = async () => {
-    if (!config.apiUrl) {
-      setIsSettingsOpen(true);
-      return;
-    }
+    if (!requireConnection()) return;
     setIsInspiring(true);
     try {
       const sample = await requestRandomSample(config, "simple_mode");
@@ -255,26 +224,17 @@ export default function HomePage() {
         isInstrumental: false,
       }));
     } catch (err: any) {
-      alert(`Could not fetch sample: ${err.message}`);
+      showError(`Não foi possível gerar uma ideia: ${err.message}`);
     } finally {
       setIsInspiring(false);
     }
   };
 
-  // Handle AI Enhance Prompt
   const handleEnhancePrompt = async () => {
-    if (!config.apiUrl) {
-      setIsSettingsOpen(true);
-      return;
-    }
+    if (!requireConnection()) return;
     setIsEnhancing(true);
     try {
-      const res = await requestFormatInput(
-        config,
-        params.prompt,
-        params.lyrics,
-        params.duration
-      );
+      const res = await requestFormatInput(config, params.prompt, params.lyrics, params.duration);
       setParams((prev) => ({
         ...prev,
         prompt: res.caption || prev.prompt,
@@ -283,17 +243,15 @@ export default function HomePage() {
         keyScale: res.key_scale || prev.keyScale,
       }));
     } catch (err: any) {
-      alert(`Could not enhance prompt: ${err.message}`);
+      showError(`Não foi possível melhorar o texto: ${err.message}`);
     } finally {
       setIsEnhancing(false);
     }
   };
 
-  // Player handlers
   const handlePlayResult = (result: GenerationResult) => {
-    if (currentTrack?.id === result.id) {
-      setIsPlaying(!isPlaying);
-    } else {
+    if (currentTrack?.id === result.id) setIsPlaying(!isPlaying);
+    else {
       setCurrentTrack(result);
       setIsPlaying(true);
     }
@@ -305,7 +263,7 @@ export default function HomePage() {
   };
 
   const handleClearHistory = () => {
-    if (confirm("Are you sure you want to clear your generation history?")) {
+    if (confirm("Apagar todas as músicas da biblioteca deste navegador?")) {
       clearHistory();
       setHistory([]);
     }
@@ -314,130 +272,172 @@ export default function HomePage() {
   const handleDeleteHistoryItem = (id: string) => {
     removeResultFromHistory(id);
     setHistory(getStoredHistory());
+    if (currentTrack?.id === id) {
+      setIsPlaying(false);
+      setCurrentTrack(null);
+    }
+  };
+
+  const handleDismissTask = (id: string) => {
+    setTasks((prev) => {
+      const updated = prev.filter((t) => t.id !== id);
+      saveStoredTasks(updated);
+      return updated;
+    });
   };
 
   const handleUsePrompt = (prompt: string, lyrics?: string) => {
-    setParams((p) => ({
-      ...p,
-      prompt,
-      lyrics: lyrics || "",
-      isInstrumental: !lyrics,
-    }));
+    setParams((p) => ({ ...p, prompt, lyrics: lyrics || "", isInstrumental: !lyrics }));
+    setView("create");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  return (
-    <div className="flex min-h-screen flex-col bg-cyber-gradient text-slate-100 pb-28">
-      {/* Top Header */}
-      <Header
-        config={config}
-        onOpenSettings={() => setIsSettingsOpen(true)}
-        onRefreshConnection={() => testConnection(config.apiUrl, config.token)}
+  const activeCount = tasks.filter((t) => t.status === "queued" || t.status === "running").length;
+  const canCreate = !isCreating && params.prompt.trim().length > 0;
+  const playerPad = currentTrack ? "pb-28" : "pb-8";
+
+  const createPanel = (
+    <div className="flex flex-col gap-6">
+      <div className="hidden lg:block">
+        <h1 className="font-display text-[26px] font-semibold tracking-tight text-white">Criar música</h1>
+        <p className="mt-1 text-[14px] text-zinc-400">Descreva o som, escreva a letra e deixe a IA compor.</p>
+      </div>
+
+      <PromptEditor
+        prompt={params.prompt}
+        onChange={(val) => setParams((p) => ({ ...p, prompt: val }))}
+        onInspireMe={handleInspireMe}
+        onEnhancePrompt={handleEnhancePrompt}
+        isInspiring={isInspiring}
+        isEnhancing={isEnhancing}
+        disabled={isCreating}
       />
 
-      {/* Main Content Area */}
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Left / Creation Studio Panel (7 cols on lg) */}
-          <div className="space-y-6 lg:col-span-7">
-            {/* Studio Panel Card */}
-            <div className="rounded-3xl border border-slate-800/80 bg-slate-950/60 p-5 backdrop-blur-xl shadow-2xl space-y-5">
-              {/* Prompt Editor */}
-              <PromptEditor
-                prompt={params.prompt}
-                onChange={(val) => setParams((p) => ({ ...p, prompt: val }))}
-                onInspireMe={handleInspireMe}
-                onEnhancePrompt={handleEnhancePrompt}
-                isInspiring={isInspiring}
-                isEnhancing={isEnhancing}
-                disabled={isCreating}
-              />
+      <LyricsEditor
+        lyrics={params.lyrics}
+        onChange={(val) => setParams((p) => ({ ...p, lyrics: val }))}
+        isInstrumental={params.isInstrumental}
+        onToggleInstrumental={(val) => setParams((p) => ({ ...p, isInstrumental: val }))}
+        disabled={isCreating}
+      />
 
-              {/* Lyrics Editor */}
-              <LyricsEditor
-                lyrics={params.lyrics}
-                onChange={(val) => setParams((p) => ({ ...p, lyrics: val }))}
-                isInstrumental={params.isInstrumental}
-                onToggleInstrumental={(val) =>
-                  setParams((p) => ({ ...p, isInstrumental: val }))
-                }
-                disabled={isCreating}
-              />
+      <AdvancedSettings
+        params={params}
+        onChange={(updates) => setParams((p) => ({ ...p, ...updates }))}
+        availableModels={config.models}
+        disabled={isCreating}
+      />
 
-              {/* Advanced Settings */}
-              <AdvancedSettings
-                params={params}
-                onChange={(updates) => setParams((p) => ({ ...p, ...updates }))}
-                availableModels={config.models}
-                disabled={isCreating}
-              />
+      <div className="sticky bottom-0 -mx-4 bg-gradient-to-t from-ink-950 via-ink-950/95 to-transparent px-4 pb-4 pt-6 sm:-mx-6 sm:px-6 lg:mx-0 lg:bg-none lg:px-0 lg:pb-0 lg:pt-0 lg:static">
+        <button
+          type="button"
+          onClick={handleGenerate}
+          disabled={!canCreate}
+          className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-brand py-3.5 text-[15px] font-semibold text-white shadow-lg shadow-fuchsia-900/25 transition enabled:hover:brightness-110 enabled:active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {isCreating ? (
+            <>
+              <Loader2 className="h-5 w-5 animate-spin" /> Enviando…
+            </>
+          ) : (
+            <>
+              <Sparkles className="h-[18px] w-[18px]" />
+              Criar {params.batchSize > 1 ? `${params.batchSize} versões` : "música"}
+            </>
+          )}
+        </button>
+        {!config.isConnected && !config.isChecking && (
+          <p className="mt-2.5 text-center text-[13px] text-zinc-500">
+            Servidor desconectado ·{" "}
+            <button
+              type="button"
+              onClick={() => setIsSettingsOpen(true)}
+              className="font-medium text-zinc-300 underline-offset-4 hover:underline"
+            >
+              conectar ao Colab
+            </button>
+          </p>
+        )}
+      </div>
+    </div>
+  );
 
-              {/* Big Create Button */}
-              <div>
-                <button
-                  type="button"
-                  onClick={handleGenerate}
-                  disabled={isCreating || !params.prompt.trim()}
-                  className={`group relative flex w-full items-center justify-center gap-3 overflow-hidden rounded-2xl py-4 text-base font-black uppercase tracking-wider text-slate-950 shadow-2xl transition-all ${
-                    isCreating || !params.prompt.trim()
-                      ? "bg-slate-800 text-slate-500 cursor-not-allowed"
-                      : "bg-gradient-to-r from-cyan-400 via-sky-300 to-purple-500 hover:shadow-neon-cyan/50 hover:scale-[1.01] active:scale-[0.99]"
-                  }`}
-                >
-                  {isCreating ? (
-                    <>
-                      <div className="h-5 w-5 animate-spin rounded-full border-2 border-slate-950 border-t-transparent" />
-                      <span>Submitting Task to Colab...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="h-5 w-5 fill-current" />
-                      <span>Generate {params.batchSize} {params.batchSize === 1 ? "Track" : "Tracks"} ({params.duration}s)</span>
-                      <Zap className="h-5 w-5 fill-current opacity-80" />
-                    </>
-                  )}
-                </button>
+  const libraryPanel = (
+    <HistoryList
+      history={history}
+      onPlayResult={handlePlayResult}
+      onDeleteResult={handleDeleteHistoryItem}
+      onClearHistory={handleClearHistory}
+      onUsePrompt={handleUsePrompt}
+      activeResultId={currentTrack?.id}
+      isPlaying={isPlaying}
+      header={
+        <>
+          <GenerationQueue tasks={tasks} onDismissTask={handleDismissTask} />
+          {activeCount > 0 && (
+            <p className="hint">A primeira música depois de ligar o Colab pode levar alguns minutos.</p>
+          )}
+        </>
+      }
+    />
+  );
 
-                {!config.isConnected && (
-                  <p className="mt-2 text-center text-xs text-amber-400/90">
-                    ⚠️ Backend is not connected.{" "}
-                    <button
-                      type="button"
-                      onClick={() => setIsSettingsOpen(true)}
-                      className="underline font-semibold hover:text-amber-300"
-                    >
-                      Click here to configure Colab URL &amp; Token
-                    </button>
-                  </p>
-                )}
+  return (
+    <div className="relative min-h-dvh">
+      <div className="bg-aurora pointer-events-none fixed inset-0" aria-hidden />
+
+      <div className="relative flex min-h-dvh">
+        <Sidebar
+          config={config}
+          view={view}
+          onChangeView={setView}
+          onOpenSettings={() => setIsSettingsOpen(true)}
+          libraryCount={history.length}
+        />
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          <MobileHeader
+            config={config}
+            view={view}
+            onChangeView={setView}
+            onOpenSettings={() => setIsSettingsOpen(true)}
+            libraryCount={history.length}
+          />
+
+          {/* Mobile: one view at a time. Desktop: create + library side by side. */}
+          <main
+            className={`w-full flex-1 lg:grid ${
+              view === "create" ? "lg:grid-cols-[minmax(400px,460px)_1fr]" : "lg:grid-cols-1"
+            }`}
+          >
+            <div
+              className={`${view === "create" ? "block" : "hidden"} mx-auto w-full max-w-2xl px-4 pt-5 sm:px-6 lg:mx-0 lg:h-dvh lg:max-w-none lg:overflow-y-auto lg:border-r lg:border-white/[0.05] lg:px-7 lg:pt-8 ${playerPad}`}
+            >
+              {createPanel}
+            </div>
+            <div
+              className={`${view === "library" ? "block" : "hidden lg:block"} w-full px-4 pt-5 sm:px-6 lg:h-dvh lg:overflow-y-auto lg:px-8 lg:pt-8 ${playerPad}`}
+            >
+              <div className={`mx-auto w-full ${view === "library" ? "max-w-2xl lg:max-w-5xl" : "max-w-2xl lg:max-w-none"}`}>
+                {libraryPanel}
               </div>
             </div>
-          </div>
+          </main>
+        </div>
+      </div>
 
-          {/* Right / Queue & History Column (5 cols on lg) */}
-          <div className="space-y-6 lg:col-span-5">
-            {/* Generation Queue */}
-            <GenerationQueue
-              tasks={tasks}
-              onPlayResult={handlePlayResult}
-              activeResultId={currentTrack?.id}
-              isPlaying={isPlaying}
-            />
-
-            {/* History List */}
-            <HistoryList
-              history={history}
-              onPlayResult={handlePlayResult}
-              onDeleteResult={handleDeleteHistoryItem}
-              onClearHistory={handleClearHistory}
-              onUsePrompt={handleUsePrompt}
-              activeResultId={currentTrack?.id}
-            />
+      {notice && (
+        <div className="fixed inset-x-0 top-4 z-50 flex justify-center px-4">
+          <div className="flex max-w-md animate-fade-up items-start gap-2.5 rounded-xl border border-rose-400/20 bg-ink-800/95 px-4 py-3 text-[14px] text-rose-100 shadow-2xl backdrop-blur-xl">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
+            <span className="flex-1">{notice}</span>
+            <button type="button" onClick={() => setNotice(null)} aria-label="Fechar" className="text-zinc-400 hover:text-white">
+              <X className="h-4 w-4" />
+            </button>
           </div>
         </div>
-      </main>
+      )}
 
-      {/* Persistent Audio Player */}
       <AudioPlayer
         currentTrack={currentTrack}
         isPlaying={isPlaying}
@@ -448,7 +448,6 @@ export default function HomePage() {
         }}
       />
 
-      {/* Settings Modal */}
       <SettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}

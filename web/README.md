@@ -1,57 +1,35 @@
-# 🎵 Suno Web — ACE-Step 1.5 Music Studio
+# Sonora — estúdio de música com IA (open source)
 
-A futuristic, dark-themed, open-source AI music generation studio inspired by Suno, powered by **ACE-Step 1.5** running in Google Colab with Cloudflare Tunnel.
+Site em Next.js para criar músicas com o **ACE-Step 1.5**, que roda no Google Colab e é acessado por um túnel da Cloudflare.
 
----
+- Tema escuro e responsivo (celular, tablet e computador), fontes Inter e Space Grotesk
+- Estilo da música com tags rápidas, botões **Inspirar** e **Melhorar**
+- Editor de letra com marcações (verso, refrão, ponte…) ou modo **Instrumental**
+- Duração, número de versões e opções avançadas (idioma, BPM, tom, compasso, formato, semente, modo “pensar”)
+- Biblioteca com capas geradas, player fixo, download e histórico salvo no navegador
 
-## 🚀 Features
+O nome exibido fica em `lib/brand.ts`.
 
-- **Futuristic Cyberpunk UI**: Neon cyan & violet accents, glassmorphic panels, animated sound waves, 100% mobile-first responsive.
-- **Style & Tags Input**: Prompt editor with quick genre/instrument tags (Cyberpunk, Synthwave, Pop, Lo-Fi, EDM, Orchestral, Rock, etc.).
-- **Inspire Me / Random Sample**: One-click AI sample generation fetching curated captions and lyrics via `/create_random_sample`.
-- **AI Prompt Enhancement**: Optimize and structure your prompt & lyrics with 5Hz LM reasoning via `/format_input`.
-- **Lyrics Editor**: Structure helpers for `[Verse]`, `[Chorus]`, `[Bridge]`, `[Outro]`, `[Intro]`, and an **Instrumental Mode** toggle.
-- **Complete Advanced Controls**:
-  - Model selection (`acestep-v15-turbo`, `acestep-v15-base`).
-  - Duration (15s to 240s).
-  - Batch size (1 to 4 variations).
-  - Inference steps & Guidance scale.
-  - Seed controller with random toggle.
-  - BPM tempo, Key & Scale, Time signature.
-  - Vocal language (en, pt, es, ja, zh, fr, ko, de).
-  - Audio formats (MP3, WAV, FLAC, OPUS, AAC).
-  - **Thinking Mode** (5Hz LM semantic code planning).
-- **Generation Queue with Live Status**: Live elapsed timer, queue position indicator, animated progress, and instant error handling.
-- **Audio Player with Waveform Visualizer**:
-  - Real-time animated canvas waveform.
-  - Seek bar, time display, loop toggle, and volume control.
-- **One-Click Download**: Download any generated variation directly.
-- **Browser Persistence**: Generation history and active tasks saved locally in `localStorage`.
-- **Seamless Zero-Config Connection**:
-  - Auto-reads `?api=<tunnel_url>&token=<token>` from URL query parameters.
-  - Stores credentials securely in `localStorage` and cleans the URL without reloading.
+## Publicar na Vercel
 
----
+1. Em [vercel.com/new](https://vercel.com/new), importe o repositório do GitHub.
+2. Em **Root Directory**, escolha `web`.
+3. Clique em **Deploy**. Não precisa de variáveis de ambiente.
 
-## 🛠️ Deploying to Vercel
+Depois disso, cada envio para a branch `main` publica o site de novo automaticamente.
 
-1. Push your repository to GitHub (`github.com/<your-username>/suno`).
-2. Go to [vercel.com/new](https://vercel.com/new) and import the repository.
-3. In **Build & Development Settings**:
-   - Set **Root Directory** to `web`.
-4. Deploy! No environment variables or server secrets required (everything runs securely client-side in the browser).
+## Conectar ao Colab
 
----
+1. Abra `ACE-Step-Colab.ipynb` no Google Colab e escolha uma GPU (T4 ou A100).
+2. Na célula principal, coloque o endereço do site da Vercel em `SITE_URL`.
+3. Rode o notebook. No fim, ele mostra um link pronto (`…/?api=…&token=…`) que abre o site já conectado.
 
-## 🎧 How to Connect to Google Colab
+Também dá para colar o endereço do túnel e o token em **Configurações** no site.
 
-1. Open `ACE-Step-Colab.ipynb` in Google Colab.
-2. Select runtime: **Runtime → Change runtime type → GPU (T4 or A100)**.
-3. In Cell 3, set `SITE_URL` to your Vercel deployment URL (e.g. `https://suno-web.vercel.app`).
-4. Run the notebook.
-5. Once the model finishes loading, Colab will print a pre-connected link:
-   ```
-   🚀 OPEN DIRECTLY:
-   https://suno-web.vercel.app/?api=https://xxxx.trycloudflare.com&token=secret123
-   ```
-6. Click the link and start generating music!
+## Rodar localmente
+
+```bash
+cd web
+npm ci
+npm run dev
+```

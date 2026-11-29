@@ -1,21 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { BackendConfig, ServerStats } from "../lib/types";
-import { checkHealth, fetchServerStats } from "../lib/api";
-import {
-  Activity,
-  AlertCircle,
-  CheckCircle2,
-  ExternalLink,
-  Eye,
-  EyeOff,
-  Key,
-  RefreshCw,
-  Server,
-  Wifi,
-  X,
-} from "lucide-react";
+import { checkHealth } from "../lib/api";
+import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2, X } from "lucide-react";
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -25,189 +13,171 @@ interface SettingsModalProps {
   stats?: ServerStats | null;
 }
 
-export const SettingsModal: React.FC<SettingsModalProps> = ({
-  isOpen,
-  onClose,
-  config,
-  onSaveConfig,
-  stats,
-}) => {
+export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, config, onSaveConfig, stats }) => {
   const [apiUrl, setApiUrl] = useState(config.apiUrl);
   const [token, setToken] = useState(config.token);
   const [showToken, setShowToken] = useState(false);
-
   const [testing, setTesting] = useState(false);
-  const [testResult, setTestResult] = useState<{
-    ok?: boolean;
-    latencyMs?: number;
-    error?: string;
-  } | null>(null);
+  const [testResult, setTestResult] = useState<{ ok?: boolean; latencyMs?: number; error?: string } | null>(null);
+
+  // Sync fields with the saved config every time the modal opens
+  useEffect(() => {
+    if (isOpen) {
+      setApiUrl(config.apiUrl);
+      setToken(config.token);
+      setTestResult(null);
+    }
+  }, [isOpen, config.apiUrl, config.token]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
+
+  // Accepts the full link printed by Colab (…?api=…&token=…) pasted in the URL field
+  const handleUrlChange = (v: string) => {
+    try {
+      const u = new URL(v.trim());
+      const api = u.searchParams.get("api");
+      const tk = u.searchParams.get("token");
+      if (api) {
+        setApiUrl(api);
+        if (tk) setToken(tk);
+        return;
+      }
+    } catch {}
+    setApiUrl(v);
+  };
 
   const handleTest = async () => {
     setTesting(true);
     setTestResult(null);
-    const res = await checkHealth(apiUrl, token);
-    setTestResult(res);
+    setTestResult(await checkHealth(apiUrl.trim(), token.trim()));
     setTesting(false);
   };
 
   const handleSave = () => {
-    onSaveConfig(apiUrl.trim(), token.trim());
+    onSaveConfig(apiUrl.trim().replace(/\/+$/, ""), token.trim());
     onClose();
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="relative w-full max-w-lg rounded-2xl border border-cyan-500/20 bg-slate-950 p-6 shadow-2xl space-y-5">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-          <div className="flex items-center gap-2">
-            <Server className="h-5 w-5 text-cyan-400" />
-            <h3 className="text-base font-bold text-slate-100">
-              ACE-Step Backend Connection
-            </h3>
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-4"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settings-title"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-lg animate-fade-up rounded-t-2xl border border-white/[0.08] bg-ink-900 shadow-2xl sm:rounded-2xl"
+      >
+        <div className="flex items-start justify-between gap-4 p-5 pb-0 sm:p-6 sm:pb-0">
+          <div>
+            <h2 id="settings-title" className="font-display text-[19px] font-semibold tracking-tight text-white">
+              Conectar ao Colab
+            </h2>
+            <p className="mt-1 text-[14px] leading-relaxed text-zinc-400">
+              Rode o notebook no Google Colab e abra o link que ele mostrar. Ou cole aqui o endereço e o token.
+            </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-900 hover:text-white"
-          >
+          <button type="button" onClick={onClose} className="icon-btn -mr-2 -mt-1" aria-label="Fechar">
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* Notice on auto-connect */}
-        <div className="rounded-xl border border-cyan-500/20 bg-cyan-950/20 p-3 text-xs text-cyan-300">
-          <p className="font-semibold mb-1">💡 Quick Auto-Connection:</p>
-          <p className="text-slate-400">
-            When you run the notebook in Google Colab, it will print a direct link like:
-          </p>
-          <code className="mt-1 block rounded bg-slate-900 px-2 py-1 font-mono text-[11px] text-cyan-200 truncate">
-            https://your-site.vercel.app/?api=https://...trycloudflare.com&amp;token=xyz
-          </code>
-        </div>
-
-        {/* Inputs */}
-        <div className="space-y-4 text-xs">
-          {/* API URL */}
-          <div>
-            <label className="block font-semibold text-slate-300 mb-1">
-              Backend Tunnel URL (Cloudflared / ngrok / local)
+        <div className="space-y-4 p-5 sm:p-6">
+          <div className="space-y-1.5">
+            <label htmlFor="api-url" className="label">
+              Endereço do servidor
             </label>
-            <div className="relative">
-              <input
-                type="text"
-                value={apiUrl}
-                onChange={(e) => setApiUrl(e.target.value)}
-                placeholder="https://xxxx.trycloudflare.com or http://localhost:7860"
-                className="w-full rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-slate-200 placeholder-slate-600 focus:border-cyan-500/50 focus:outline-none"
-              />
-            </div>
+            <input
+              id="api-url"
+              type="url"
+              value={apiUrl}
+              onChange={(e) => handleUrlChange(e.target.value)}
+              placeholder="https://xxxx.trycloudflare.com"
+              autoComplete="off"
+              spellCheck={false}
+              className="field"
+            />
           </div>
 
-          {/* Token */}
-          <div>
-            <label className="block font-semibold text-slate-300 mb-1">
-              API Security Token (Optional if disabled)
+          <div className="space-y-1.5">
+            <label htmlFor="api-token" className="label">
+              Token
             </label>
             <div className="relative">
               <input
+                id="api-token"
                 type={showToken ? "text" : "password"}
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
-                placeholder="Paste the random token generated by Colab"
-                className="w-full rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 pr-10 font-mono text-slate-200 placeholder-slate-600 focus:border-cyan-500/50 focus:outline-none"
+                placeholder="Token mostrado pelo Colab"
+                autoComplete="off"
+                spellCheck={false}
+                className="field pr-11 font-mono"
               />
               <button
                 type="button"
                 onClick={() => setShowToken(!showToken)}
-                className="absolute right-2 top-2 text-slate-400 hover:text-white"
+                className="icon-btn absolute right-1 top-1/2 -translate-y-1/2"
+                aria-label={showToken ? "Ocultar token" : "Mostrar token"}
               >
                 {showToken ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
           </div>
 
-          {/* Test connection feedback */}
           {testResult && (
             <div
-              className={`flex items-center gap-2 rounded-xl border p-3 ${
-                testResult.ok
-                  ? "border-emerald-500/30 bg-emerald-950/30 text-emerald-300"
-                  : "border-rose-500/30 bg-rose-950/30 text-rose-300"
+              className={`flex items-start gap-2.5 rounded-xl p-3 text-[14px] ${
+                testResult.ok ? "bg-emerald-500/10 text-emerald-200" : "bg-rose-500/10 text-rose-200"
               }`}
             >
               {testResult.ok ? (
-                <>
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-                  <div>
-                    <span className="font-semibold">Connected Successfully!</span>
-                    <span className="block text-[11px] text-emerald-400/80">
-                      Response time: {testResult.latencyMs}ms
-                    </span>
-                  </div>
-                </>
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               ) : (
-                <>
-                  <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
-                  <div>
-                    <span className="font-semibold">Connection Failed</span>
-                    <span className="block text-[11px] text-rose-400/80">
-                      {testResult.error}
-                    </span>
-                  </div>
-                </>
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               )}
+              <div>
+                <p className="font-medium">{testResult.ok ? "Conexão funcionando" : "Não foi possível conectar"}</p>
+                <p className="text-[13px] opacity-80">
+                  {testResult.ok ? `Resposta em ${testResult.latencyMs} ms` : testResult.error}
+                </p>
+              </div>
             </div>
           )}
 
-          {/* Server stats if available */}
-          {stats && (
-            <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-3 space-y-1 text-slate-400">
-              <span className="font-semibold text-slate-300">Live Server Stats:</span>
-              <div className="grid grid-cols-3 gap-2 font-mono text-[11px] pt-1">
-                <div>Running: <span className="text-cyan-400">{stats.jobs?.running ?? 0}</span></div>
-                <div>Queued: <span className="text-purple-400">{stats.queue_size ?? 0}</span></div>
-                <div>Avg Job: <span className="text-slate-200">{stats.avg_job_seconds ? `${stats.avg_job_seconds}s` : "N/A"}</span></div>
-              </div>
+          {stats && config.isConnected && (
+            <div className="grid grid-cols-3 gap-2 text-center">
+              {[
+                ["Criando", stats.jobs?.running ?? 0],
+                ["Na fila", stats.queue_size ?? 0],
+                ["Concluídas", stats.jobs?.succeeded ?? 0],
+              ].map(([k, v]) => (
+                <div key={k as string} className="rounded-xl bg-white/[0.03] px-2 py-2.5">
+                  <div className="font-display text-[18px] font-semibold tabular-nums text-white">{v}</div>
+                  <div className="text-[12px] text-zinc-500">{k}</div>
+                </div>
+              ))}
             </div>
           )}
         </div>
 
-        {/* Footer actions */}
-        <div className="flex items-center justify-between border-t border-slate-800 pt-4">
-          <button
-            type="button"
-            onClick={handleTest}
-            disabled={testing || !apiUrl.trim()}
-            className="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 hover:border-cyan-500/40 hover:text-white transition-all disabled:opacity-40"
-          >
-            {testing ? (
-              <RefreshCw className="h-3.5 w-3.5 animate-spin text-cyan-400" />
-            ) : (
-              <Wifi className="h-3.5 w-3.5 text-cyan-400" />
-            )}
-            <span>Test Connection</span>
+        <div className="flex flex-col-reverse gap-2 border-t border-white/[0.06] p-5 sm:flex-row sm:justify-between sm:p-6 sm:py-4">
+          <button type="button" onClick={handleTest} disabled={testing || !apiUrl.trim()} className="btn-secondary">
+            {testing && <Loader2 className="h-4 w-4 animate-spin" />}
+            Testar conexão
           </button>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-xl px-3 py-2 text-xs font-medium text-slate-400 hover:text-white"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleSave}
-              className="rounded-xl bg-gradient-to-r from-cyan-400 to-purple-600 px-4 py-2 text-xs font-bold text-slate-950 shadow-neon-cyan/20 hover:scale-105 active:scale-95 transition-transform"
-            >
-              Save Configuration
-            </button>
-          </div>
+          <button type="button" onClick={handleSave} disabled={!apiUrl.trim()} className="btn-primary">
+            Salvar e conectar
+          </button>
         </div>
       </div>
     </div>
