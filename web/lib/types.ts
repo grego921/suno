@@ -10,7 +10,21 @@ export interface BackendConfig {
   defaultModel?: string;
 }
 
+export type AudioMode = "reference" | "cover" | "repaint";
+
+/** Audio sent by the user. The file itself is kept in the browser under `id`. */
+export interface SourceAudio {
+  id: string;
+  name: string;
+  duration: number; // seconds
+  mode: AudioMode;
+  strength: number; // cover only: 0..1, how close to the original
+  start: number; // repaint only
+  end: number; // repaint only
+}
+
 export interface GenerationParams {
+  source?: SourceAudio;
   prompt: string;
   lyrics: string;
   isInstrumental: boolean;

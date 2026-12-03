@@ -23,7 +23,8 @@ import {
   saveStoredTasks,
   updateHistoryItem,
 } from "../lib/storage";
-import { cacheFromUrl, clearAudio, deleteAudio } from "../lib/audioStore";
+import { cacheFromUrl, clearAudio, deleteAudio, getAudio, saveAudio } from "../lib/audioStore";
+import { AudioInput, PickedAudio, validateSource } from "../components/AudioInput";
 
 import { MobileHeader, Sidebar, View } from "../components/Header";
 import { PromptEditor } from "../components/PromptEditor";
@@ -69,6 +70,7 @@ export default function HomePage() {
     thinking: false,
   });
 
+  const [picked, setPicked] = useState<PickedAudio | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [isInspiring, setIsInspiring] = useState(false);
   const [isEnhancing, setIsEnhancing] = useState(false);
@@ -203,6 +205,7 @@ export default function HomePage() {
 
         if (res.status === "succeeded") {
           patchTask(task.id, { status: "succeeded", results: res.results, progress: 1 });
+          if (task.params?.source) deleteAudio(task.params.source.id);
           res.results.forEach((r) => saveResultToHistory(r));
           setHistory(getStoredHistory());
           keepInBrowser(res.results);
@@ -268,8 +271,12 @@ export default function HomePage() {
     return true;
   };
 
-  const submitTask = async (p: GenerationParams, replaceId?: string) => {
-    const { taskId, queuePosition } = await releaseGenerationTask(config, p);
+  const submitTask = async (p: GenerationParams, replaceId?: string, file?: Blob) => {
+    let sourceFile = file;
+    if (p.source && !sourceFile) sourceFile = (await getAudio(p.source.id)) || undefined;
+    const { taskId, queuePosition } = await releaseGenerationTask(config, p, sourceFile);
+    // Keep the uploaded audio so "Tentar de novo" works even after reloading the page
+    if (p.source && file) await saveAudio(p.source.id, file).catch(() => {});
     const newTask: GenerationTask = {
       id: `task-${Date.now()}`,
       taskId,
@@ -278,7 +285,7 @@ export default function HomePage() {
       status: "queued",
       queuePosition,
       createdAt: Date.now(),
-      duration: p.duration,
+      duration: p.source && p.source.mode !== "reference" ? Math.round(p.source.duration) : p.duration,
       batchSize: p.batchSize,
       results: [],
       params: p,
@@ -305,11 +312,16 @@ export default function HomePage() {
       showError("Descreva o estilo da música antes de criar.");
       return;
     }
+    const problem = picked ? validateSource(picked.source) : null;
+    if (problem) {
+      showError(problem);
+      return;
+    }
     if (!requireConnection()) return;
 
     setIsCreating(true);
     try {
-      await submitTask(params);
+      await submitTask({ ...params, source: picked?.source }, undefined, picked?.file);
       if (window.matchMedia("(max-width: 1023px)").matches) {
         setView("library");
         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -395,6 +407,8 @@ export default function HomePage() {
   };
 
   const handleDismissTask = (id: string) => {
+    const source = tasks.find((t) => t.id === id)?.params?.source;
+    if (source) deleteAudio(source.id);
     setTasks((prev) => {
       const updated = prev.filter((t) => t.id !== id);
       saveStoredTasks(updated);
@@ -428,6 +442,8 @@ export default function HomePage() {
         disabled={isCreating}
       />
 
+      <AudioInput value={picked} onChange={setPicked} onError={showError} disabled={isCreating} />
+
       <LyricsEditor
         lyrics={params.lyrics}
         onChange={(val) => setParams((p) => ({ ...p, lyrics: val }))}
@@ -441,6 +457,7 @@ export default function HomePage() {
         onChange={(updates) => setParams((p) => ({ ...p, ...updates }))}
         availableModels={config.models}
         disabled={isCreating}
+        lockDuration={!!picked && picked.source.mode !== "reference"}
       />
 
       <div className="sticky bottom-0 -mx-4 bg-gradient-to-t from-ink-950 via-ink-950/95 to-transparent px-4 pb-4 pt-6 sm:-mx-6 sm:px-6 lg:mx-0 lg:bg-none lg:px-0 lg:pb-0 lg:pt-0 lg:static">

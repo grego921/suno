@@ -9,6 +9,8 @@ interface AdvancedSettingsProps {
   onChange: (updates: Partial<GenerationParams>) => void;
   availableModels?: string[];
   disabled?: boolean;
+  /** true when the length comes from an uploaded audio */
+  lockDuration?: boolean;
 }
 
 const DURATIONS = [30, 60, 120, 180, 240];
@@ -70,6 +72,7 @@ export const AdvancedSettings: React.FC<AdvancedSettingsProps> = ({
   onChange,
   availableModels = ["acestep-v15-turbo"],
   disabled,
+  lockDuration,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const stepsFill = ((params.inferenceSteps - 1) / 19) * 100;
@@ -77,8 +80,8 @@ export const AdvancedSettings: React.FC<AdvancedSettingsProps> = ({
   return (
     <section className="space-y-4">
       {/* Duração */}
-      <Field label="Duração">
-        <div className="seg">
+      <Field label="Duração" hint={lockDuration ? "Igual à do áudio enviado." : undefined}>
+        <div className={`seg ${lockDuration ? "hidden" : ""}`}>
           {DURATIONS.map((sec) => (
             <button
               key={sec}

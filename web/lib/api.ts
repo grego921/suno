@@ -143,7 +143,8 @@ export async function fetchServerStats(
 
 export async function releaseGenerationTask(
   config: BackendConfig,
-  params: GenerationParams
+  params: GenerationParams,
+  sourceFile?: Blob
 ): Promise<{ taskId: string; queuePosition?: number }> {
   const base = normalizeBaseUrl(config.apiUrl);
   if (!base) throw new Error("Backend API URL is not configured. Please open Settings.");
@@ -177,10 +178,37 @@ export async function releaseGenerationTask(
   }
 
   const tokenQuery = config.token ? `?token=${encodeURIComponent(config.token)}` : "";
+  let headers = getHeaders(config.token) as Record<string, string>;
+  let body: BodyInit;
+
+  const source = params.source;
+  if (source) {
+    if (!sourceFile) throw new Error("O arquivo de áudio não está mais disponível. Envie de novo.");
+    if (source.mode !== "reference") {
+      requestBody.task_type = source.mode;
+      requestBody.thinking = false;
+      delete requestBody.audio_duration; // length comes from the uploaded audio
+    }
+    if (source.mode === "cover") requestBody.audio_cover_strength = source.strength;
+    if (source.mode === "repaint") {
+      requestBody.repainting_start = source.start;
+      requestBody.repainting_end = source.end;
+    }
+    // Files go as multipart; the browser sets the Content-Type with its boundary
+    const form = new FormData();
+    Object.entries(requestBody).forEach(([k, v]) => form.append(k, String(v)));
+    form.append(source.mode === "reference" ? "ref_audio" : "src_audio", sourceFile, source.name);
+    headers = { ...headers };
+    delete headers["Content-Type"];
+    body = form;
+  } else {
+    body = JSON.stringify(requestBody);
+  }
+
   const resp = await fetch(`${base}/release_task${tokenQuery}`, {
     method: "POST",
-    headers: getHeaders(config.token),
-    body: JSON.stringify(requestBody),
+    headers,
+    body,
   });
 
   if (!resp.ok) {
