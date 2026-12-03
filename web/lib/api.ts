@@ -237,6 +237,24 @@ export async function releaseGenerationTask(
   };
 }
 
+/** Reason of a failed song, read from the Colab log. Empty with older notebooks. */
+async function fetchJobError(base: string, token: string, taskId: string): Promise<{ error?: string; detail?: string }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const resp = await fetch(`${base}/colab/error/${encodeURIComponent(taskId)}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      signal: controller.signal,
+    });
+    if (!resp.ok) return {};
+    return (await resp.json())?.data || {};
+  } catch {
+    return {};
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function queryTaskStatus(
   config: BackendConfig,
   taskId: string
@@ -244,6 +262,7 @@ export async function queryTaskStatus(
   status: "queued" | "running" | "succeeded" | "failed";
   results: GenerationResult[];
   error?: string;
+  errorDetail?: string;
   /** false when the server no longer knows this task (e.g. Colab restarted) */
   found: boolean;
   progress?: number;
@@ -298,10 +317,14 @@ export async function queryTaskStatus(
     try {
       const parsed = taskData.result ? JSON.parse(taskData.result) : null;
       const first = Array.isArray(parsed) ? parsed[0] : parsed;
-      reason = String(first?.error || first?.message || first?.stage || "").trim();
+      reason = String(first?.error || first?.message || "").trim();
     } catch {}
-    if (!reason) reason = String((taskData as any).error || (taskData as any).progress_text || "").trim();
-    if (/out of memory|cuda|vram/i.test(reason)) {
+    if (!reason) reason = String(taskData.error || "").trim();
+    // The notebook's proxy reads the real reason from the Colab log
+    const log = await fetchJobError(base, config.token, taskId);
+    if (log.error) reason = log.error;
+    const errorDetail = log.detail || String(taskData.progress_text || "").trim() || undefined;
+    if (/out of memory/i.test(reason)) {
       reason = "a GPU do Colab ficou sem memória. Tente uma duração menor ou 1 versão.";
     }
     return {
@@ -310,7 +333,8 @@ export async function queryTaskStatus(
       results: [],
       error: reason
         ? `Falhou no servidor: ${reason.slice(0, 160)}`
-        : "Falhou no servidor do Colab. Rode a célula de logs do notebook para ver o motivo.",
+        : "Falhou no servidor do Colab. Reinicie o Colab com o notebook atualizado para ver o motivo aqui.",
+      errorDetail,
     };
   }
 

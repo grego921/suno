@@ -214,7 +214,7 @@ export default function HomePage() {
             setIsPlaying(true);
           }
         } else if (res.status === "failed") {
-          patchTask(task.id, { status: "failed", error: res.error });
+          patchTask(task.id, { status: "failed", error: res.error, errorDetail: res.errorDetail });
         } else {
           // "Lost" = the server had already started this song and now no longer knows it (Colab restarted).
           // A song still waiting in line may legitimately have no data yet, so it only times out after 40 min.

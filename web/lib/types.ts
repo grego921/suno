@@ -74,6 +74,8 @@ export interface GenerationTask {
   batchSize: number;
   results: GenerationResult[];
   error?: string;
+  /** Full server log of the failure, so the user can copy it */
+  errorDetail?: string;
   /** Parameters used, so a failed/lost song can be retried */
   params?: GenerationParams;
   progress?: number;

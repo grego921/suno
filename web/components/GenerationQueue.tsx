@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { GenerationTask } from "../lib/types";
 import { coverStyle, formatTime, trackTitle } from "../lib/cover";
-import { AlertCircle, RotateCcw, WifiOff, X } from "lucide-react";
+import { AlertCircle, Check, Copy, RotateCcw, WifiOff, X } from "lucide-react";
 
 interface GenerationQueueProps {
   tasks: GenerationTask[];
@@ -54,6 +54,12 @@ const PendingRow: React.FC<{
   onRetry: () => void;
 }> = ({ task, connectionLost, onDismiss, onRetry }) => {
   const [now, setNow] = useState(Date.now());
+  const [copied, setCopied] = useState(false);
+  const copyError = () =>
+    navigator.clipboard
+      .writeText(`${task.error || ""}\n\n${task.errorDetail || ""}`)
+      .then(() => setCopied(true))
+      .catch(() => {});
   const active = task.status === "queued" || task.status === "running";
 
   useEffect(() => {
@@ -80,10 +86,29 @@ const PendingRow: React.FC<{
       <div className="min-w-0 flex-1">
         <p className="truncate text-[14px] font-medium text-zinc-100">{trackTitle(task.prompt)}</p>
         {failed ? (
+          <>
           <p className="mt-0.5 flex items-start gap-1.5 text-[13px] text-rose-300">
             <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <span className="line-clamp-2">{task.error || "Não foi possível criar. Verifique o Colab."}</span>
+            <span className="line-clamp-4 min-w-0 break-words">{task.error || "Não foi possível criar. Verifique o Colab."}</span>
           </p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-1">
+            {task.params && (
+              <button type="button" onClick={onRetry} className="btn-ghost">
+                <RotateCcw className="h-4 w-4" />
+                Tentar de novo
+              </button>
+            )}
+            {task.errorDetail && (
+              <button type="button" onClick={copyError} className="btn-ghost">
+                {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                {copied ? "Copiado" : "Copiar erro"}
+              </button>
+            )}
+            <button type="button" onClick={onDismiss} className="icon-btn ml-auto" aria-label="Remover">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          </>
         ) : connectionLost ? (
           <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-amber-200">
             <WifiOff className="h-3.5 w-3.5 shrink-0" />
@@ -106,19 +131,6 @@ const PendingRow: React.FC<{
         )}
       </div>
 
-      {failed && (
-        <div className="flex shrink-0 items-center">
-          {task.params && (
-            <button type="button" onClick={onRetry} className="btn-ghost" title="Tentar de novo">
-              <RotateCcw className="h-4 w-4" />
-              <span className="hidden sm:inline">Tentar de novo</span>
-            </button>
-          )}
-          <button type="button" onClick={onDismiss} className="icon-btn" aria-label="Remover">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
     </div>
   );
 };
