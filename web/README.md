@@ -20,7 +20,7 @@ Depois disso, cada envio para a branch `main` publica o site de novo automaticam
 
 ## Conectar ao Colab
 
-1. Abra `ACE-Step-Colab.ipynb` no Google Colab e escolha uma GPU (T4 ou A100).
+1. Abra `ACE-Step-Colab.ipynb` no Google Colab e escolha a GPU A100 (ou L4). A T4 não serve: as músicas falham com erro NaN.
 2. Na célula principal, coloque o endereço do site da Vercel em `SITE_URL`.
 3. Rode o notebook. No fim, ele mostra um link pronto (`…/?api=…&token=…`) que abre o site já conectado.
 

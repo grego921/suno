@@ -324,7 +324,9 @@ export async function queryTaskStatus(
     const log = await fetchJobError(base, config.token, taskId);
     if (log.error) reason = log.error;
     const errorDetail = log.detail || String(taskData.progress_text || "").trim() || undefined;
-    if (/out of memory/i.test(reason)) {
+    if (/NaN or Inf latents/i.test(reason)) {
+      reason = "erro NaN na placa do Colab. Troque para A100 ou L4.";
+    } else if (/out of memory/i.test(reason)) {
       reason = "a GPU do Colab ficou sem memória. Tente uma duração menor ou 1 versão.";
     }
     return {
