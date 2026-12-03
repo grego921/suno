@@ -92,7 +92,7 @@ export const AudioInput: React.FC<Props> = ({ value, onChange, onError, disabled
           name: file.name,
           duration,
           mode: value?.source.mode || "cover",
-          strength: value?.source.strength ?? 0.8,
+          strength: value?.source.strength ?? 0.85,
           start: 0,
           end: Math.floor(Math.min(duration, 20)),
         },
@@ -201,7 +201,10 @@ export const AudioInput: React.FC<Props> = ({ value, onChange, onError, disabled
                 style={{ ["--fill" as any]: `${((s.strength - 0.1) / 0.9) * 100}%` }}
                 aria-label="Fidelidade ao original"
               />
-              <p className="hint">Menos fidelidade dá mais liberdade para mudar o estilo.</p>
+              <p className="hint">
+                Mais alto mantém ritmo e melodia; mais baixo muda mais o estilo. Se souber o BPM da música, informe em
+                Opções avançadas.
+              </p>
             </div>
           )}
 
