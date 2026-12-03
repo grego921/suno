@@ -15,14 +15,14 @@ const MAX_SECONDS = 600;
 
 const MODES: { id: AudioMode; label: string; help: string }[] = [
   {
-    id: "reference",
-    label: "Referência",
-    help: "Cria uma música nova inspirada no clima e no som deste áudio.",
-  },
-  {
     id: "cover",
     label: "Cover",
     help: "Mantém a base da música e muda o estilo para o que você descrever. Escreva a letra se tiver voz.",
+  },
+  {
+    id: "reference",
+    label: "Referência",
+    help: "Cria uma música NOVA, só inspirada no som deste áudio. Não mantém a melodia nem o arranjo.",
   },
   {
     id: "repaint",
@@ -91,8 +91,8 @@ export const AudioInput: React.FC<Props> = ({ value, onChange, onError, disabled
           id: `src-${Date.now()}`,
           name: file.name,
           duration,
-          mode: value?.source.mode || "reference",
-          strength: value?.source.strength ?? 0.7,
+          mode: value?.source.mode || "cover",
+          strength: value?.source.strength ?? 0.8,
           start: 0,
           end: Math.floor(Math.min(duration, 20)),
         },

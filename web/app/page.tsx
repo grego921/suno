@@ -312,7 +312,12 @@ export default function HomePage() {
       showError("Descreva o estilo da música antes de criar.");
       return;
     }
-    const problem = picked ? validateSource(picked.source) : null;
+    const missingLyrics = picked && !params.isInstrumental && !params.lyrics.trim();
+    const problem = missingLyrics
+      ? "Cole a letra da música no campo Letra (sem ela, a IA não canta). Ou marque Instrumental."
+      : picked
+      ? validateSource(picked.source)
+      : null;
     if (problem) {
       showError(problem);
       return;
@@ -443,6 +448,12 @@ export default function HomePage() {
       />
 
       <AudioInput value={picked} onChange={setPicked} onError={showError} disabled={isCreating} />
+
+      {picked && !params.isInstrumental && !params.lyrics.trim() && (
+        <p className="-mb-3 rounded-xl bg-amber-500/10 px-3.5 py-2.5 text-[13px] text-amber-200">
+          Cole abaixo a letra da música enviada. A IA não escuta a letra no áudio: sem o texto, ela não canta.
+        </p>
+      )}
 
       <LyricsEditor
         lyrics={params.lyrics}
