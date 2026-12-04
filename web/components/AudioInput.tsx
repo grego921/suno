@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { AudioMode, SourceAudio } from "../lib/types";
 import { formatTime } from "../lib/cover";
+import { DEFAULT_ARRANGEMENT } from "../lib/api";
 import { FileAudio, Loader2, Upload, X } from "lucide-react";
 
 export interface PickedAudio {
@@ -17,7 +18,7 @@ const MODES: { id: AudioMode; label: string; help: string }[] = [
   {
     id: "cover",
     label: "Cover",
-    help: "Mantém a base da música e muda o estilo para o que você descrever. Escreva a letra se tiver voz.",
+    help: "Mantém melodia e ritmo e refaz a música no estilo que você descrever. Escreva a letra se tiver voz.",
   },
   {
     id: "reference",
@@ -62,6 +63,35 @@ interface Props {
   disabled?: boolean;
 }
 
+const Slider: React.FC<{
+  label: string;
+  hint: string;
+  min: number;
+  value: number;
+  disabled?: boolean;
+  onChange: (v: number) => void;
+}> = ({ label, hint, min, value, disabled, onChange }) => (
+  <div className="space-y-1">
+    <div className="flex justify-between">
+      <span className="label">{label}</span>
+      <span className="text-[13px] tabular-nums text-zinc-400">{Math.round(value * 100)}%</span>
+    </div>
+    <input
+      type="range"
+      min={min}
+      max={1}
+      step={0.05}
+      value={value}
+      disabled={disabled}
+      onChange={(e) => onChange(parseFloat(e.target.value))}
+      className="range w-full"
+      style={{ ["--fill" as any]: `${((value - min) / (1 - min)) * 100}%` }}
+      aria-label={label}
+    />
+    <p className="hint">{hint}</p>
+  </div>
+);
+
 export const AudioInput: React.FC<Props> = ({ value, onChange, onError, disabled }) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState(false);
@@ -92,7 +122,8 @@ export const AudioInput: React.FC<Props> = ({ value, onChange, onError, disabled
           name: file.name,
           duration,
           mode: value?.source.mode || "cover",
-          strength: value?.source.strength ?? 0.85,
+          strength: value?.source.strength ?? 1,
+          arrangement: value?.source.arrangement ?? DEFAULT_ARRANGEMENT,
           start: 0,
           end: Math.floor(Math.min(duration, 20)),
         },
@@ -184,27 +215,23 @@ export const AudioInput: React.FC<Props> = ({ value, onChange, onError, disabled
           <p className="hint">{MODES.find((m) => m.id === s.mode)?.help}</p>
 
           {s.mode === "cover" && (
-            <div className="space-y-1">
-              <div className="flex justify-between">
-                <span className="label">Fidelidade ao original</span>
-                <span className="text-[13px] tabular-nums text-zinc-400">{Math.round(s.strength * 100)}%</span>
-              </div>
-              <input
-                type="range"
+            <div className="space-y-3">
+              <Slider
+                label="Seguir melodia e ritmo"
                 min={0.1}
-                max={1}
-                step={0.05}
                 value={s.strength}
                 disabled={disabled}
-                onChange={(e) => patch({ strength: parseFloat(e.target.value) })}
-                className="range w-full"
-                style={{ ["--fill" as any]: `${((s.strength - 0.1) / 0.9) * 100}%` }}
-                aria-label="Fidelidade ao original"
+                onChange={(strength) => patch({ strength })}
+                hint="Deixe alto. Abaixo de 90% a música pode se afastar ou ter cortes."
               />
-              <p className="hint">
-                Mais alto mantém ritmo e melodia; mais baixo muda mais o estilo. Se souber o BPM da música, informe em
-                Opções avançadas.
-              </p>
+              <Slider
+                label="Manter arranjo original"
+                min={0}
+                value={s.arrangement ?? DEFAULT_ARRANGEMENT}
+                disabled={disabled}
+                onChange={(arrangement) => patch({ arrangement })}
+                hint="Mais baixo troca os instrumentos pelo estilo que você descrever. Mais alto copia o original."
+              />
             </div>
           )}
 

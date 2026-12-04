@@ -18,7 +18,8 @@ export interface SourceAudio {
   name: string;
   duration: number; // seconds
   mode: AudioMode;
-  strength: number; // cover only: 0..1, how close to the original
+  strength: number; // cover only: 0..1, how closely melody and rhythm are followed
+  arrangement?: number; // cover only: 0..1, how much of the original instruments/sound is kept
   start: number; // repaint only
   end: number; // repaint only
 }

@@ -7,6 +7,8 @@ import {
   ServerStats,
 } from "./types";
 
+export const DEFAULT_ARRANGEMENT = 0.4;
+
 export function normalizeBaseUrl(url: string): string {
   let cleaned = url.trim();
   if (!cleaned) return "";
@@ -142,18 +144,18 @@ export async function fetchServerStats(
 }
 
 /**
- * Turns the "fidelity" slider (0.1..1) into ACE-Step's cover settings.
- * - cover_noise_strength: starts the generation from the uploaded audio instead of pure noise,
- *   which is what keeps rhythm and melody (the server default, 0, ignores the waveform).
- * - audio_cover_strength: share of the steps guided by the original; below 1 the model drops
- *   the reference for the final steps, so high fidelity keeps it until the end.
+ * Turns the two Cover sliders (0..1) into ACE-Step's settings.
+ * - melody -> audio_cover_strength: share of the steps guided by the original's melody and rhythm;
+ *   below 1 the model drops that guide for the final steps.
+ * - arrangement -> cover_noise_strength: starts from the uploaded sound instead of pure noise.
+ *   The higher it is, the more the original instruments are copied and the less the style text counts.
  * - starting from the audio skips the first steps, so we ask for more of them.
  */
-export function coverSettings(fidelity: number, steps: number) {
+export function coverSettings(melody: number, arrangement: number, steps: number) {
   const round = (n: number) => Math.round(n * 100) / 100;
   return {
-    audio_cover_strength: Math.min(1, round(fidelity + 0.15)),
-    cover_noise_strength: round(fidelity * 0.3),
+    audio_cover_strength: round(melody),
+    cover_noise_strength: round(arrangement * 0.3),
     inference_steps: Math.min(20, Math.max(16, steps)),
     shift: 3,
   };
@@ -207,7 +209,7 @@ export async function releaseGenerationTask(
       requestBody.thinking = false;
       delete requestBody.audio_duration; // length comes from the uploaded audio
     }
-    if (source.mode === "cover") Object.assign(requestBody, coverSettings(source.strength, params.inferenceSteps));
+    if (source.mode === "cover") Object.assign(requestBody, coverSettings(source.strength, source.arrangement ?? DEFAULT_ARRANGEMENT, params.inferenceSteps));
     if (source.mode === "repaint") {
       requestBody.repainting_start = source.start;
       requestBody.repainting_end = source.end;
