@@ -55,6 +55,7 @@ const PendingRow: React.FC<{
 }> = ({ task, connectionLost, onDismiss, onRetry }) => {
   const [now, setNow] = useState(Date.now());
   const [copied, setCopied] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const copyError = () =>
     navigator.clipboard
       .writeText(`${task.error || ""}\n\n${task.errorDetail || ""}`)
@@ -129,8 +130,29 @@ const PendingRow: React.FC<{
             </div>
           </>
         )}
+        {active && confirming && (
+          <div className="mt-2 space-y-1.5">
+            <p className="text-[13px] text-zinc-300">
+              Cancelar e remover esta música? O Colab ainda pode terminar o que já começou.
+            </p>
+            <div className="flex flex-wrap gap-1">
+              <button type="button" onClick={onDismiss} className="btn-ghost text-rose-300">
+                <X className="h-4 w-4" />
+                Sim, cancelar
+              </button>
+              <button type="button" onClick={() => setConfirming(false)} className="btn-ghost">
+                Continuar gerando
+              </button>
+            </div>
+          </div>
+        )}
+        {active && !confirming && (
+          <button type="button" onClick={() => setConfirming(true)} className="btn-ghost mt-1.5">
+            <X className="h-4 w-4" />
+            Cancelar
+          </button>
+        )}
       </div>
-
     </div>
   );
 };

@@ -186,6 +186,9 @@ export default function HomePage() {
     });
   };
 
+  // Songs the user cancelled or removed: an answer already on its way must not bring them back
+  const dismissedRef = useRef(new Set<string>());
+
   // ---------- Poll running tasks ----------
   useEffect(() => {
     const activeTasks = tasks.filter((t) => t.status === "queued" || t.status === "running");
@@ -202,6 +205,7 @@ export default function HomePage() {
           continue;
         }
         markNetwork(true);
+        if (dismissedRef.current.has(task.id)) continue;
 
         if (res.status === "succeeded") {
           patchTask(task.id, { status: "succeeded", results: res.results, progress: 1 });
@@ -412,6 +416,7 @@ export default function HomePage() {
   };
 
   const handleDismissTask = (id: string) => {
+    dismissedRef.current.add(id);
     const source = tasks.find((t) => t.id === id)?.params?.source;
     if (source) deleteAudio(source.id);
     setTasks((prev) => {
