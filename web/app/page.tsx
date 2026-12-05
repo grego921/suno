@@ -24,7 +24,8 @@ import {
   updateHistoryItem,
 } from "../lib/storage";
 import { cacheFromUrl, clearAudio, deleteAudio, getAudio, saveAudio } from "../lib/audioStore";
-import { AudioInput, PickedAudio, validateSource } from "../components/AudioInput";
+import { AudioInput, PickedAudio, readDuration, repaintAudio, validateSource } from "../components/AudioInput";
+import { fileNameFor } from "../lib/cover";
 
 import { MobileHeader, Sidebar, View } from "../components/Header";
 import { PromptEditor } from "../components/PromptEditor";
@@ -432,6 +433,30 @@ export default function HomePage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const audioRef = useRef<HTMLDivElement>(null);
+
+  // Loads a finished song back into the form, ready to redo one stretch of it
+  const handleRepaint = async (result: GenerationResult) => {
+    try {
+      let blob = await getAudio(result.id);
+      if (!blob) {
+        const resp = await fetch(result.fileUrl);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        blob = await resp.blob();
+      }
+      const file = new File([blob], fileNameFor(result.prompt, result.fileUrl), { type: blob.type || "audio/mpeg" });
+      const duration = await readDuration(file);
+      const lyrics = (result.lyrics || "").trim();
+      const instrumental = !lyrics || /^\[(inst|instrumental)\]$/i.test(lyrics);
+      setPicked(repaintAudio(file, duration));
+      setParams((p) => ({ ...p, prompt: result.prompt, lyrics: instrumental ? "" : lyrics, isInstrumental: instrumental }));
+      setView("create");
+      window.setTimeout(() => audioRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
+    } catch {
+      showError("Não consegui abrir esta música. Se ela é antiga e o Colab mudou, envie o arquivo em Seu áudio.");
+    }
+  };
+
   const canCreate = !isCreating && params.prompt.trim().length > 0;
   const playerPad = currentTrack ? "pb-28" : "pb-8";
 
@@ -452,7 +477,9 @@ export default function HomePage() {
         disabled={isCreating}
       />
 
-      <AudioInput value={picked} onChange={setPicked} onError={showError} disabled={isCreating} />
+      <div ref={audioRef} className="scroll-mt-32 lg:scroll-mt-4">
+        <AudioInput value={picked} onChange={setPicked} onError={showError} disabled={isCreating} />
+      </div>
 
       {picked && !params.isInstrumental && !params.lyrics.trim() && (
         <p className="-mb-3 rounded-xl bg-amber-500/10 px-3.5 py-2.5 text-[13px] text-amber-200">
@@ -517,6 +544,7 @@ export default function HomePage() {
       onDeleteResult={handleDeleteHistoryItem}
       onClearHistory={handleClearHistory}
       onUsePrompt={handleUsePrompt}
+      onRepaint={handleRepaint}
       activeResultId={currentTrack?.id}
       isPlaying={isPlaying}
       header={

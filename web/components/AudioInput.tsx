@@ -39,7 +39,24 @@ export function validateSource(s: SourceAudio): string | null {
   return null;
 }
 
-function readDuration(file: File): Promise<number> {
+/** An audio ready to have one stretch redone (the first 20 s are preselected). */
+export function repaintAudio(file: File, duration: number): PickedAudio {
+  return {
+    file,
+    source: {
+      id: `src-${Date.now()}`,
+      name: file.name,
+      duration,
+      mode: "repaint",
+      strength: 1,
+      arrangement: DEFAULT_ARRANGEMENT,
+      start: 0,
+      end: Math.floor(Math.min(duration, 20)),
+    },
+  };
+}
+
+export function readDuration(file: File): Promise<number> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const a = new Audio();

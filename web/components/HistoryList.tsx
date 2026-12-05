@@ -5,7 +5,7 @@ import { GenerationResult } from "../lib/types";
 import { downloadFile } from "../lib/download";
 import { fileNameFor, formatTime, trackTitle } from "../lib/cover";
 import { Cover } from "./Cover";
-import { CornerUpLeft, Download, Music, Search, Trash2 } from "lucide-react";
+import { CornerUpLeft, Download, Music, Scissors, Search, Trash2 } from "lucide-react";
 
 interface HistoryListProps {
   history: GenerationResult[];
@@ -13,6 +13,7 @@ interface HistoryListProps {
   onDeleteResult: (id: string) => void;
   onClearHistory: () => void;
   onUsePrompt: (prompt: string, lyrics?: string) => void;
+  onRepaint: (result: GenerationResult) => void;
   activeResultId?: string;
   isPlaying?: boolean;
   header?: React.ReactNode;
@@ -24,6 +25,7 @@ export const HistoryList: React.FC<HistoryListProps> = ({
   onDeleteResult,
   onClearHistory,
   onUsePrompt,
+  onRepaint,
   activeResultId,
   isPlaying,
   header,
@@ -92,7 +94,7 @@ export const HistoryList: React.FC<HistoryListProps> = ({
             return (
               <li
                 key={item.id}
-                className={`group flex items-center gap-3 rounded-xl px-2 py-2.5 transition ${
+                className={`group flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-2 py-2.5 transition ${
                   isCurrent ? "bg-white/[0.05]" : "hover:bg-white/[0.03]"
                 }`}
               >
@@ -130,7 +132,7 @@ export const HistoryList: React.FC<HistoryListProps> = ({
                   )}
                 </button>
 
-                <div className="hidden w-16 shrink-0 whitespace-nowrap text-right text-[13px] tabular-nums text-zinc-500 sm:block">
+                <div className="hidden w-16 shrink-0 whitespace-nowrap text-right text-[13px] tabular-nums text-zinc-500 sm:block lg:hidden xl:block">
                   {date}
                 </div>
                 <div className="w-10 shrink-0 text-right text-[13px] tabular-nums text-zinc-400">
@@ -141,7 +143,7 @@ export const HistoryList: React.FC<HistoryListProps> = ({
                   <button
                     type="button"
                     onClick={() => onUsePrompt(item.prompt, item.lyrics)}
-                    className="icon-btn hidden sm:inline-flex"
+                    className="icon-btn hidden sm:inline-flex lg:hidden xl:inline-flex"
                     title="Reusar estilo e letra"
                     aria-label="Reusar estilo e letra"
                   >
@@ -164,6 +166,14 @@ export const HistoryList: React.FC<HistoryListProps> = ({
                     aria-label="Excluir"
                   >
                     <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {/* Own line, so it never squeezes the title */}
+                <div className="-mt-1 w-full pl-16">
+                  <button type="button" onClick={() => onRepaint(item)} className="btn-ghost -ml-2 py-1 text-[13px]">
+                    <Scissors className="h-3.5 w-3.5" />
+                    Refazer trecho
                   </button>
                 </div>
               </li>
