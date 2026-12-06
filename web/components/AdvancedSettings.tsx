@@ -11,24 +11,15 @@ interface AdvancedSettingsProps {
   disabled?: boolean;
   /** true when the length comes from an uploaded audio */
   lockDuration?: boolean;
+  /** true when audio was sent: tempo and key are shown outside the advanced options */
+  showTempo?: boolean;
 }
 
 const DURATIONS = [30, 60, 120, 180, 240];
 
-const KEY_SCALES = [
-  "auto",
-  "C Major",
-  "G Major",
-  "D Major",
-  "A Major",
-  "E Major",
-  "F Major",
-  "A Minor",
-  "E Minor",
-  "D Minor",
-  "B Minor",
-  "C Minor",
-];
+const NOTES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+const KEY_SCALES = ["auto", ...NOTES.map((n) => `${n} Major`), ...NOTES.map((n) => `${n} Minor`)];
+const keyLabel = (k: string) => (k === "auto" ? "Automático" : k.replace("Major", "maior").replace("Minor", "menor"));
 
 const TIME_SIGNATURES = [
   { value: "auto", label: "Automático" },
@@ -73,12 +64,53 @@ export const AdvancedSettings: React.FC<AdvancedSettingsProps> = ({
   availableModels = ["acestep-v15-turbo"],
   disabled,
   lockDuration,
+  showTempo,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const stepsFill = ((params.inferenceSteps - 1) / 19) * 100;
 
+  const tempoFields = (
+    <>
+      <Field label="Andamento (BPM)">
+        <input
+          type="number"
+          min={30}
+          max={300}
+          inputMode="numeric"
+          placeholder="Automático"
+          value={params.bpm || ""}
+          onChange={(e) => onChange({ bpm: e.target.value ? parseInt(e.target.value) : undefined })}
+          disabled={disabled}
+          className="field"
+        />
+      </Field>
+
+      <Field label="Tom">
+        <select
+          value={params.keyScale}
+          onChange={(e) => onChange({ keyScale: e.target.value })}
+          disabled={disabled}
+          className="field"
+        >
+          {KEY_SCALES.map((k) => (
+            <option key={k} value={k}>
+              {keyLabel(k)}
+            </option>
+          ))}
+        </select>
+      </Field>
+    </>
+  );
+
   return (
     <section className="space-y-4">
+      {showTempo && (
+        <div className="space-y-1.5">
+          <div className="grid grid-cols-2 gap-3">{tempoFields}</div>
+          <p className="hint">Se souber, use o tom e o andamento da música enviada. Na dúvida, deixe automático.</p>
+        </div>
+      )}
+
       {/* Duração */}
       <Field label="Duração" hint={lockDuration ? "Igual à do áudio enviado." : undefined}>
         <div className={`seg ${lockDuration ? "hidden" : ""}`}>
@@ -142,34 +174,7 @@ export const AdvancedSettings: React.FC<AdvancedSettingsProps> = ({
               </select>
             </Field>
 
-            <Field label="Andamento (BPM)">
-              <input
-                type="number"
-                min={30}
-                max={300}
-                inputMode="numeric"
-                placeholder="Automático"
-                value={params.bpm || ""}
-                onChange={(e) => onChange({ bpm: e.target.value ? parseInt(e.target.value) : undefined })}
-                disabled={disabled}
-                className="field"
-              />
-            </Field>
-
-            <Field label="Tom">
-              <select
-                value={params.keyScale}
-                onChange={(e) => onChange({ keyScale: e.target.value })}
-                disabled={disabled}
-                className="field"
-              >
-                {KEY_SCALES.map((k) => (
-                  <option key={k} value={k}>
-                    {k === "auto" ? "Automático" : k}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            {!showTempo && tempoFields}
 
             <Field label="Compasso">
               <select

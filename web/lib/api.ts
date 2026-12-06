@@ -6,6 +6,7 @@ import {
   RandomSampleData,
   ServerStats,
 } from "./types";
+import { buildCaption } from "./caption";
 
 export const DEFAULT_ARRANGEMENT = 0.4;
 
@@ -170,7 +171,7 @@ export async function releaseGenerationTask(
   if (!base) throw new Error("Backend API URL is not configured. Please open Settings.");
 
   const requestBody: Record<string, any> = {
-    prompt: params.prompt.trim(),
+    prompt: buildCaption(params),
     lyrics: params.isInstrumental ? "" : params.lyrics.trim(),
     audio_duration: params.duration,
     batch_size: params.batchSize,

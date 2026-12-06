@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Dices, Loader2, Wand2 } from "lucide-react";
+import { MAX_CAPTION } from "../lib/caption";
 
 interface PromptEditorProps {
   prompt: string;
@@ -11,6 +12,8 @@ interface PromptEditorProps {
   isInspiring: boolean;
   isEnhancing: boolean;
   disabled?: boolean;
+  /** characters already taken by the voice and instrument selections */
+  reserved?: number;
 }
 
 // Mantidos em inglês: o modelo entende melhor os estilos em inglês.
@@ -31,7 +34,6 @@ const PRESET_TAGS = [
   "Metal",
 ];
 
-const MAX = 500;
 
 export const PromptEditor: React.FC<PromptEditorProps> = ({
   prompt,
@@ -41,7 +43,9 @@ export const PromptEditor: React.FC<PromptEditorProps> = ({
   isInspiring,
   isEnhancing,
   disabled,
+  reserved = 0,
 }) => {
+  const max = MAX_CAPTION - reserved;
   const has = (tag: string) => prompt.toLowerCase().includes(tag.toLowerCase());
 
   const toggleTag = (tag: string) => {
@@ -90,14 +94,16 @@ export const PromptEditor: React.FC<PromptEditorProps> = ({
         <textarea
           id="prompt"
           value={prompt}
-          onChange={(e) => onChange(e.target.value.slice(0, MAX))}
+          onChange={(e) => onChange(e.target.value.slice(0, max))}
           placeholder="Ex.: pop eletrônico animado, voz feminina, sintetizadores brilhantes, refrão marcante"
           rows={3}
           disabled={disabled}
           className="block w-full resize-none bg-transparent px-3.5 pt-3 text-[15px] leading-relaxed text-zinc-100 placeholder:text-zinc-500 focus:outline-none disabled:opacity-50"
         />
         <div className="flex justify-end px-3.5 pb-2 text-[12px] tabular-nums text-zinc-600">
-          {prompt.length}/{MAX}
+          <span className={prompt.length > max ? "text-amber-300" : ""}>
+            {prompt.length + reserved}/{MAX_CAPTION}
+          </span>
         </div>
       </div>
 

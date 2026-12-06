@@ -24,8 +24,13 @@ export interface SourceAudio {
   end: number; // repaint only
 }
 
+export type VoiceChoice = "auto" | "female" | "male";
+
 export interface GenerationParams {
   source?: SourceAudio;
+  voice?: VoiceChoice;
+  /** English names of the selected instruments; empty = the model chooses */
+  instruments?: string[];
   prompt: string;
   lyrics: string;
   isInstrumental: boolean;

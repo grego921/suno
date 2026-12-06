@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { BackendConfig, GenerationParams, GenerationResult, GenerationTask, ServerStats } from "../lib/types";
 import {
   checkHealth,
+  DEFAULT_ARRANGEMENT,
   fetchAvailableModels,
   fetchServerStats,
   queryTaskStatus,
@@ -29,6 +30,8 @@ import { fileNameFor } from "../lib/cover";
 
 import { MobileHeader, Sidebar, View } from "../components/Header";
 import { PromptEditor } from "../components/PromptEditor";
+import { SoundPicker } from "../components/SoundPicker";
+import { captionExtras } from "../lib/caption";
 import { LyricsEditor } from "../components/LyricsEditor";
 import { AdvancedSettings } from "../components/AdvancedSettings";
 import { GenerationQueue } from "../components/GenerationQueue";
@@ -69,6 +72,8 @@ export default function HomePage() {
     vocalLanguage: "pt",
     audioFormat: "mp3",
     thinking: false,
+    voice: "auto",
+    instruments: [],
   });
 
   const [picked, setPicked] = useState<PickedAudio | null>(null);
@@ -428,7 +433,7 @@ export default function HomePage() {
   };
 
   const handleUsePrompt = (prompt: string, lyrics?: string) => {
-    setParams((p) => ({ ...p, prompt, lyrics: lyrics || "", isInstrumental: !lyrics }));
+    setParams((p) => ({ ...p, prompt, lyrics: lyrics || "", isInstrumental: !lyrics, voice: "auto", instruments: [] }));
     setView("create");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -449,7 +454,14 @@ export default function HomePage() {
       const lyrics = (result.lyrics || "").trim();
       const instrumental = !lyrics || /^\[(inst|instrumental)\]$/i.test(lyrics);
       setPicked(repaintAudio(file, duration));
-      setParams((p) => ({ ...p, prompt: result.prompt, lyrics: instrumental ? "" : lyrics, isInstrumental: instrumental }));
+      setParams((p) => ({
+        ...p,
+        prompt: result.prompt,
+        lyrics: instrumental ? "" : lyrics,
+        isInstrumental: instrumental,
+        voice: "auto",
+        instruments: [],
+      }));
       setView("create");
       window.setTimeout(() => audioRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
     } catch {
@@ -475,6 +487,14 @@ export default function HomePage() {
         isInspiring={isInspiring}
         isEnhancing={isEnhancing}
         disabled={isCreating}
+        reserved={captionExtras(params) ? captionExtras(params).length + 2 : 0}
+      />
+
+      <SoundPicker
+        params={params}
+        onChange={(updates) => setParams((p) => ({ ...p, ...updates }))}
+        disabled={isCreating}
+        arrangementTooHigh={picked?.source.mode === "cover" && (picked.source.arrangement ?? DEFAULT_ARRANGEMENT) > 0.3}
       />
 
       <div ref={audioRef} className="scroll-mt-32 lg:scroll-mt-4">
@@ -501,6 +521,7 @@ export default function HomePage() {
         availableModels={config.models}
         disabled={isCreating}
         lockDuration={!!picked && picked.source.mode !== "reference"}
+        showTempo={!!picked}
       />
 
       <div className="sticky bottom-0 -mx-4 bg-gradient-to-t from-ink-950 via-ink-950/95 to-transparent px-4 pb-4 pt-6 sm:-mx-6 sm:px-6 lg:mx-0 lg:bg-none lg:px-0 lg:pb-0 lg:pt-0 lg:static">
