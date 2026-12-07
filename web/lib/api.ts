@@ -7,6 +7,7 @@ import {
   ServerStats,
 } from "./types";
 import { buildCaption } from "./caption";
+import { effectiveDuration } from "./lyrics";
 
 export const DEFAULT_ARRANGEMENT = 0.4;
 
@@ -173,7 +174,7 @@ export async function releaseGenerationTask(
   const requestBody: Record<string, any> = {
     prompt: buildCaption(params),
     lyrics: params.isInstrumental ? "" : params.lyrics.trim(),
-    audio_duration: params.duration,
+    audio_duration: effectiveDuration(params),
     batch_size: params.batchSize,
     inference_steps: params.inferenceSteps,
     guidance_scale: params.guidanceScale,

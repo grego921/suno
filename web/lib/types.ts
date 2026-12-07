@@ -35,6 +35,8 @@ export interface GenerationParams {
   lyrics: string;
   isInstrumental: boolean;
   duration: number; // in seconds
+  /** true (default): the length comes from the lyrics, so the whole text fits */
+  autoDuration?: boolean;
   batchSize: number; // 1 to 4
   model: string;
   inferenceSteps: number;

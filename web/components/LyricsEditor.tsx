@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useRef } from "react";
-import { Mic, Music2, X } from "lucide-react";
+import React, { useRef, useState } from "react";
+import { Mic, Music2, Wand2, X } from "lucide-react";
+import { estimateDuration, lyricStats, organizeLyrics } from "../lib/lyrics";
+import { formatTime } from "../lib/cover";
 
 interface LyricsEditorProps {
   lyrics: string;
@@ -9,6 +11,8 @@ interface LyricsEditorProps {
   isInstrumental: boolean;
   onToggleInstrumental: (val: boolean) => void;
   disabled?: boolean;
+  /** length (s) of the uploaded audio in Cover / Refazer trecho, to check the lyrics fit */
+  audioSeconds?: number;
 }
 
 const STRUCTURE_TAGS = [
@@ -26,8 +30,19 @@ export const LyricsEditor: React.FC<LyricsEditorProps> = ({
   isInstrumental,
   onToggleInstrumental,
   disabled,
+  audioSeconds,
 }) => {
   const ref = useRef<HTMLTextAreaElement>(null);
+  const [beforeOrganize, setBeforeOrganize] = useState<string | null>(null);
+  const stats = lyricStats(lyrics);
+  const needed = estimateDuration(lyrics);
+  const tooLong = !!audioSeconds && needed > audioSeconds * 1.25 + 15;
+  const tooShort = !!audioSeconds && stats.sung > 0 && needed < audioSeconds * 0.55;
+
+  const organize = () => {
+    setBeforeOrganize(lyrics);
+    onChange(organizeLyrics(lyrics));
+  };
 
   const insertTag = (tag: string) => {
     const el = ref.current;
@@ -117,6 +132,44 @@ export const LyricsEditor: React.FC<LyricsEditorProps> = ({
               </button>
             ))}
           </div>
+
+          {stats.sung >= 4 && stats.tags === 0 && (
+            <div className="space-y-2 rounded-xl bg-amber-500/10 px-3.5 py-2.5 text-[13px] text-amber-200">
+              <p>
+                A letra não tem marcações de verso e refrão. Sem elas, a IA costuma pular ou embolar partes.
+              </p>
+              <button type="button" onClick={organize} disabled={disabled} className="btn-ghost -ml-2 py-1 text-amber-100">
+                <Wand2 className="h-4 w-4" /> Organizar letra
+              </button>
+            </div>
+          )}
+          {beforeOrganize !== null && stats.tags > 0 && (
+            <p className="hint">
+              Confira as marcações: o refrão é o trecho que se repete.{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  onChange(beforeOrganize);
+                  setBeforeOrganize(null);
+                }}
+                className="font-medium text-zinc-300 underline-offset-4 hover:underline"
+              >
+                Desfazer
+              </button>
+            </p>
+          )}
+          {tooLong && (
+            <p className="rounded-xl bg-amber-500/10 px-3.5 py-2.5 text-[13px] text-amber-200">
+              A letra parece longa para o áudio enviado (precisa de cerca de {formatTime(needed)}, o áudio tem{" "}
+              {formatTime(audioSeconds!)}). A IA vai cortar partes. Deixe só o trecho cantado nesse áudio.
+            </p>
+          )}
+          {tooShort && (
+            <p className="rounded-xl bg-amber-500/10 px-3.5 py-2.5 text-[13px] text-amber-200">
+              A letra parece curta para o áudio enviado. Sem texto para todo o tempo, a IA inventa partes. Escreva todas
+              as repetições, como são cantadas no áudio.
+            </p>
+          )}
         </>
       )}
     </section>

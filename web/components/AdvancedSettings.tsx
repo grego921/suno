@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { GenerationParams } from "../lib/types";
+import { autoDuration } from "../lib/lyrics";
 import { ChevronDown, Dices } from "lucide-react";
 
 interface AdvancedSettingsProps {
@@ -15,7 +16,7 @@ interface AdvancedSettingsProps {
   showTempo?: boolean;
 }
 
-const DURATIONS = [30, 60, 120, 180, 240];
+const DURATIONS = [60, 180, 240, 300, 360];
 
 const NOTES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 const KEY_SCALES = ["auto", ...NOTES.map((n) => `${n} Major`), ...NOTES.map((n) => `${n} Minor`)];
@@ -68,6 +69,8 @@ export const AdvancedSettings: React.FC<AdvancedSettingsProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const stepsFill = ((params.inferenceSteps - 1) / 19) * 100;
+  const autoSec = autoDuration(params.isInstrumental ? "" : params.lyrics);
+  const useAuto = params.autoDuration !== false && !params.isInstrumental;
 
   const tempoFields = (
     <>
@@ -112,15 +115,36 @@ export const AdvancedSettings: React.FC<AdvancedSettingsProps> = ({
       )}
 
       {/* Duração */}
-      <Field label="Duração" hint={lockDuration ? "Igual à do áudio enviado." : undefined}>
+      <Field
+        label="Duração"
+        hint={
+          lockDuration
+            ? "Igual à do áudio enviado."
+            : useAuto
+            ? `Pela letra: cerca de ${fmtDur(autoSec)}, para caber o texto todo.`
+            : autoSec && params.duration < autoSec - 10
+            ? `A letra precisa de cerca de ${fmtDur(autoSec)}. Com menos, a IA corta partes. Use "Pela letra".`
+            : undefined
+        }
+      >
         <div className={`seg ${lockDuration ? "hidden" : ""}`}>
+          {!params.isInstrumental && (
+            <button
+              type="button"
+              onClick={() => onChange({ autoDuration: true })}
+              disabled={disabled}
+              className={`seg-item px-2 ${useAuto ? "seg-item-active" : ""}`}
+            >
+              Pela letra
+            </button>
+          )}
           {DURATIONS.map((sec) => (
             <button
               key={sec}
               type="button"
-              onClick={() => onChange({ duration: sec })}
+              onClick={() => onChange({ duration: sec, autoDuration: false })}
               disabled={disabled}
-              className={`seg-item tabular-nums ${params.duration === sec ? "seg-item-active" : ""}`}
+              className={`seg-item tabular-nums ${!useAuto && params.duration === sec ? "seg-item-active" : ""}`}
             >
               {fmtDur(sec)}
             </button>

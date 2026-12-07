@@ -32,6 +32,7 @@ import { MobileHeader, Sidebar, View } from "../components/Header";
 import { PromptEditor } from "../components/PromptEditor";
 import { SoundPicker } from "../components/SoundPicker";
 import { captionExtras } from "../lib/caption";
+import { effectiveDuration } from "../lib/lyrics";
 import { LyricsEditor } from "../components/LyricsEditor";
 import { AdvancedSettings } from "../components/AdvancedSettings";
 import { GenerationQueue } from "../components/GenerationQueue";
@@ -59,7 +60,8 @@ export default function HomePage() {
     prompt: "",
     lyrics: "",
     isInstrumental: false,
-    duration: 60,
+    duration: 180,
+    autoDuration: true,
     batchSize: 1,
     model: "acestep-v15-turbo",
     inferenceSteps: 8,
@@ -227,10 +229,11 @@ export default function HomePage() {
           patchTask(task.id, { status: "failed", error: res.error, errorDetail: res.errorDetail });
         } else {
           // "Lost" = the server had already started this song and now no longer knows it (Colab restarted).
-          // A song still waiting in line may legitimately have no data yet, so it only times out after 40 min.
+          // A song still waiting in line may legitimately have no data yet, so it only times out after 60 min
+          // (long songs on a T4 take a while).
           const missing = res.found ? 0 : (task.missing || 0) + 1;
           const wasSeen = !!task.stage || (task.progress || 0) > 0;
-          const tooOld = Date.now() - task.createdAt > 40 * 60 * 1000;
+          const tooOld = Date.now() - task.createdAt > 60 * 60 * 1000;
           if ((wasSeen && missing >= 8) || tooOld) {
             patchTask(task.id, {
               status: "failed",
@@ -295,7 +298,7 @@ export default function HomePage() {
       status: "queued",
       queuePosition,
       createdAt: Date.now(),
-      duration: p.source && p.source.mode !== "reference" ? Math.round(p.source.duration) : p.duration,
+      duration: p.source && p.source.mode !== "reference" ? Math.round(p.source.duration) : effectiveDuration(p),
       batchSize: p.batchSize,
       results: [],
       params: p,
@@ -375,7 +378,7 @@ export default function HomePage() {
     if (!requireConnection()) return;
     setIsEnhancing(true);
     try {
-      const res = await requestFormatInput(config, params.prompt, params.lyrics, params.duration);
+      const res = await requestFormatInput(config, params.prompt, params.lyrics, effectiveDuration(params));
       setParams((prev) => ({
         ...prev,
         prompt: res.caption || prev.prompt,
@@ -513,6 +516,7 @@ export default function HomePage() {
         isInstrumental={params.isInstrumental}
         onToggleInstrumental={(val) => setParams((p) => ({ ...p, isInstrumental: val }))}
         disabled={isCreating}
+        audioSeconds={picked?.source.mode === "cover" ? picked.source.duration : undefined}
       />
 
       <AdvancedSettings
